@@ -4,11 +4,11 @@ Native macOS YouTube Music client (personal use), SwiftUI, no WebView.
 
 | Repo | What |
 |---|---|
-| [YTMusicKit](../YTMusicKit) | InnerTube API client (search, library, playlists, queue, lyrics) |
-| [PlayerKit](../PlayerKit) | yt-dlp stream resolver, cache, AVQueuePlayer engine, Now Playing |
+| [YTMusicKit](https://github.com/dhimantsoni/YTMusicKit) | InnerTube API client (search, library, playlists, queue, lyrics) |
+| [PlayerKit](https://github.com/dhimantsoni/PlayerKit) | yt-dlp stream resolver, cache, AVQueuePlayer engine, Now Playing |
 | YTMusicClient (this) | the app (phase 4), plus the `ytm-cli` dev tool and the phase 1 spike |
 
-The three repos are expected to be checked out side by side in one folder.
+YTMusicKit and PlayerKit are pulled in as Swift packages from GitHub by version tag.
 
 ## Phase 1: playback spike
 
