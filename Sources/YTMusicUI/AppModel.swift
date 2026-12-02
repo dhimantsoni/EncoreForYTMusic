@@ -29,7 +29,7 @@ public final class AppModel {
 
     /// Where `ytm-cli login` saves the browser session.
     static let supportFolder = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/YTMusicClient")
+        .appendingPathComponent("Library/Application Support/Encore")
 
     public init() {
         let headers = Self.supportFolder.appendingPathComponent("headers.txt")

@@ -1,6 +1,6 @@
 //
-//  YTMusicApp.swift
-//  YTMusic
+//  EncoreApp.swift
+//  Encore
 //
 //  Created by Dhimant Soni on 12/3/26.
 //
@@ -9,7 +9,7 @@ import SwiftUI
 import YTMusicUI
 
 @main
-struct YTMusicApp: App {
+struct EncoreApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {

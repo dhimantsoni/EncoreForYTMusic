@@ -48,7 +48,7 @@ final class LabModel {
     func load() async {
         do {
             let headers = FileManager.default.homeDirectoryForCurrentUser
-                .appendingPathComponent("Library/Application Support/YTMusicClient/headers.txt")
+                .appendingPathComponent("Library/Application Support/Encore/headers.txt")
             let auth = (try? String(contentsOf: headers, encoding: .utf8)).flatMap { try? BrowserAuth(rawHeaders: $0) }
             let yt = YTMusic(auth: auth)
             let resolver = try auth.map {

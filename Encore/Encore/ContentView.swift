@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  YTMusic
+//  Encore
 //
 //  Created by Dhimant Soni on 12/3/26.
 //
