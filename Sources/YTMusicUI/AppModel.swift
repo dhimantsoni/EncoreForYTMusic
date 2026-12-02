@@ -1,0 +1,87 @@
+//
+//  AppModel.swift
+//  YTMusicClient
+//
+//  Created by Dhimant Soni on 12/3/26.
+//
+
+import AppKit
+import Foundation
+import PlayerKit
+import YTMusicKit
+
+/// Everything the app shares: the signed-in YouTube Music client, the player, lyrics,
+/// and the library lists the sidebar shows.
+@MainActor @Observable
+public final class AppModel {
+    public let ytmusic: YTMusic
+    public let engine: PlayerEngine
+    public let lyrics: LyricsStore
+    public var isSignedIn: Bool { ytmusic.isAuthenticated }
+
+    /// The listener's playlists, for the sidebar (Liked Music has its own item).
+    public private(set) var playlists: [PlaylistSummary] = []
+
+    /// Whether the now-playing view covers the window.
+    public var isNowPlayingOpen = false
+    public var isLyricsOpen = false
+    public var isQueueOpen = false
+
+    /// Where `ytm-cli login` saves the browser session.
+    static let supportFolder = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/YTMusicClient")
+
+    public init() {
+        let headers = Self.supportFolder.appendingPathComponent("headers.txt")
+        let auth = (try? String(contentsOf: headers, encoding: .utf8)).flatMap { try? BrowserAuth(rawHeaders: $0) }
+        ytmusic = YTMusic(auth: auth)
+        let resolver: any StreamResolver = auth.flatMap {
+            try? YTDLPResolver(auth: $0, cookiesFile: Self.supportFolder.appendingPathComponent("cookies.txt"))
+        } ?? (try? YTDLPResolver()) ?? MissingToolResolver()
+        engine = PlayerEngine(streams: StreamCache(resolver: resolver), ytmusic: ytmusic)
+        lyrics = LyricsStore(ytmusic: ytmusic)
+    }
+
+    /// Loads what the sidebar needs. Safe to call again to refresh.
+    public func load() async {
+        guard isSignedIn, let all = try? await ytmusic.libraryPlaylists() else { return }
+        // "LM" is Liked Music and "SE" is Episodes for Later; both have their own places.
+        playlists = all.filter { !["LM", "SE"].contains($0.playlistId) }
+    }
+
+    #if DEBUG
+    /// YTM_SNAPSHOT=<dir> writes the window to PNGs a few times (for design review);
+    /// YTM_PLAY=liked plays the first liked song; YTM_EXPAND=1 opens the now-playing view.
+    public func debugHooks() async {
+        let env = ProcessInfo.processInfo.environment
+        if env["YTM_PLAY"] == "liked", let liked = try? await ytmusic.likedSongs(limit: 25) {
+            play(liked.tracks, startAt: 0, from: "Liked music")
+            if env["YTM_EXPAND"] != nil {
+                try? await Task.sleep(for: .seconds(2))
+                isNowPlayingOpen = true
+            }
+        }
+        guard let dir = env["YTM_SNAPSHOT"] else { return }
+        for i in 1...4 {
+            try? await Task.sleep(for: .seconds(4))
+            guard let view = NSApp.windows.first(where: \.isVisible)?.contentView?.superview,
+                  let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?
+                .write(to: URL(fileURLWithPath: dir).appendingPathComponent("app-\(i).png"))
+        }
+    }
+    #endif
+
+    /// Plays `tracks` from `index`, saying where they came from in the queue panel.
+    public func play(_ tracks: [Track], startAt index: Int, from source: String) {
+        engine.play(tracks, startAt: index, source: source)
+    }
+}
+
+/// Stands in when yt-dlp isn't installed, so the app still opens and each song says why it can't play.
+struct MissingToolResolver: StreamResolver {
+    func resolve(videoId: String) async throws -> ResolvedStream {
+        throw StreamError.toolMissing("yt-dlp isn't installed (expected in ~/.local/bin)")
+    }
+}
