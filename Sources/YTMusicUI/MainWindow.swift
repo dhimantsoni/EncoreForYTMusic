@@ -45,13 +45,13 @@ public struct MainWindow: View {
             ToolbarItem(placement: .navigation) {
                 if !model.history.isEmpty && !isSearching && search.isEmpty {
                     Button { model.goBack() } label: { Image(systemName: "chevron.left") }
-                        .help("Back")
-                        .keyboardShortcut("[", modifiers: .command)
+                        .help("Back") // ⌘[ is in the View menu
                 }
             }
         }
         .searchable(text: $search, isPresented: $isSearching, placement: .sidebar, prompt: "Search")
         .onSubmit(of: .search) { model.addRecentSearch(search) }
+        .onChange(of: model.searchRequest) { isSearching = true }
         .modifier(HidesToolbar(hidden: model.isNowPlayingOpen))
         .overlay {
             if model.isNowPlayingOpen {

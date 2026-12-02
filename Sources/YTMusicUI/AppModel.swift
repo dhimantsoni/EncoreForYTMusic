@@ -49,6 +49,16 @@ public final class AppModel {
         set { history = []; selection = newValue }
     }
 
+    /// Bumped by View → Search (⌘F); the window then activates the search field.
+    var searchRequest = 0
+
+    /// The page that started the current queue, for Controls → Go to current song.
+    private var playingFrom: (source: String, page: SidebarItem)?
+    var playingFromPage: SidebarItem? {
+        guard let playingFrom, engine.source == playingFrom.source else { return nil }
+        return playingFrom.page
+    }
+
     /// The last searches, newest first (kept on this Mac only).
     private(set) var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
 
@@ -112,6 +122,27 @@ public final class AppModel {
                 isNowPlayingOpen = true
             }
         }
+        if env["YTM_MENUS"] != nil {
+            // YTM_MENUS=1 prints the menus as AppKit sees them when opened (titles, shortcuts,
+            // enabled, checks), for review.
+            try? await Task.sleep(for: .seconds(6))
+            for top in NSApp.mainMenu?.items ?? [] {
+                guard let menu = top.submenu else { continue }
+                menu.delegate?.menuNeedsUpdate?(menu)
+                menu.delegate?.menuWillOpen?(menu)
+                menu.update()
+                print("== \(top.title)")
+                defer { menu.delegate?.menuDidClose?(menu) }
+                for item in menu.items {
+                    if item.isSeparatorItem { print("   ---"); continue }
+                    let mods = item.keyEquivalentModifierMask
+                    let key = item.keyEquivalent.isEmpty ? "" : (mods.contains(.control) ? "⌃" : "") + (mods.contains(.option) ? "⌥" : "")
+                        + (mods.contains(.shift) ? "⇧" : "") + (mods.contains(.command) ? "⌘" : "") + item.keyEquivalent.debugDescription
+                    print("   \(item.state == .on ? "✓" : " ") \(item.title)  \(key)\(item.isEnabled ? "" : "  (off)")\(item.submenu.map { " › " + $0.items.map { ($0.state == .on ? "✓" : "") + $0.title }.joined(separator: ", ") } ?? "")")
+                }
+            }
+            fflush(stdout)
+        }
         guard let dir = env["YTM_SNAPSHOT"] else { return }
         for i in 1...4 {
             try? await Task.sleep(for: .seconds(4))
@@ -127,6 +158,7 @@ public final class AppModel {
     /// Plays `tracks` from `index`, saying where they came from in the queue panel.
     public func play(_ tracks: [Track], startAt index: Int, from source: String) {
         engine.play(tracks, startAt: index, source: source)
+        playingFrom = selection.map { (source, $0) }
     }
 }
 
