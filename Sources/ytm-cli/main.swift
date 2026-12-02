@@ -164,7 +164,14 @@ do {
     case "lyrics":
         let q = try await yt.watchQueue(videoId: rest)
         guard let id = q.lyricsBrowseId, let l = try await yt.lyrics(browseId: id) else { print("No lyrics."); break }
-        print(l.text); if let s = l.source { print("\n(\(s))") }
+        if l.isTimed {
+            for line in l.lines {
+                print(String(format: "[%d:%05.2f] ", Int(line.start) / 60, line.start.truncatingRemainder(dividingBy: 60)) + line.text)
+            }
+        } else {
+            print(l.text)
+        }
+        print("\n(\(l.isTimed ? "timed" : "plain")\(l.source.map { ", \($0)" } ?? ""))")
     case "login":
         // Read from the clipboard, a file, or piped stdin — not typed/pasted stdin: macOS
         // terminals cap a line at 1024 bytes in canonical mode, and cookie lines are longer.

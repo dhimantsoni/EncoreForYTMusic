@@ -5,7 +5,7 @@ let package = Package(
     name: "YTMusicClient",
     platforms: [.macOS(.v14)],
     dependencies: [
-        .package(url: "https://github.com/dhimantsoni/YTMusicKit.git", from: "0.1.0"),
+        .package(url: "https://github.com/dhimantsoni/YTMusicKit.git", from: "0.2.0"),
         .package(url: "https://github.com/dhimantsoni/PlayerKit.git", from: "0.2.0"),
     ],
     targets: [
