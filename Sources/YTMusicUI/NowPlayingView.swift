@@ -18,13 +18,15 @@ import YTMusicKit
 /// controls in three corners, over a slowly drifting blur of the artwork.
 public struct NowPlayingView: View {
     @Bindable var engine: PlayerEngine
+    let lyrics: LyricsStore?
     @Binding var isLyricsOpen: Bool
     @Binding var isQueueOpen: Bool
     var onClose: () -> Void
 
-    public init(engine: PlayerEngine, isLyricsOpen: Binding<Bool>, isQueueOpen: Binding<Bool>,
-                onClose: @escaping () -> Void) {
+    public init(engine: PlayerEngine, lyrics: LyricsStore?, isLyricsOpen: Binding<Bool>,
+                isQueueOpen: Binding<Bool>, onClose: @escaping () -> Void) {
         self.engine = engine
+        self.lyrics = lyrics
         _isLyricsOpen = isLyricsOpen
         _isQueueOpen = isQueueOpen
         self.onClose = onClose
@@ -114,13 +116,20 @@ public struct NowPlayingView: View {
 
     // MARK: Panel
 
-    /// Lyrics and queue are the next steps; for now the panel only holds its place.
-    private var panel: some View {
-        Text(isLyricsOpen ? "Lyrics" : "Playing next")
-            .font(.system(size: 28, weight: .bold))
-            .foregroundStyle(.white.opacity(0.35))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .padding(.leading, 20)
+    /// Lyrics, or the queue (still a placeholder).
+    @ViewBuilder private var panel: some View {
+        if isLyricsOpen, let lyrics {
+            LyricsPanel(engine: engine, store: lyrics)
+                .padding(.top, 76)
+                .padding(.bottom, 56)
+                .padding(.trailing, 64)
+        } else {
+            Text("Playing next")
+                .font(.system(size: 28, weight: .bold))
+                .foregroundStyle(.white.opacity(0.35))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(.leading, 20)
+        }
     }
 }
 

@@ -38,9 +38,11 @@ struct CapsuleLab: App {
 @MainActor @Observable
 final class LabModel {
     var engine: PlayerEngine?
+    var lyrics: LyricsStore?
     var sections: [(title: String, tracks: [Track])] = []
     var status = "Loading…"
-    /// LAB_EXPANDED=1 opens the now-playing view once a song starts (for snapshots).
+    /// LAB_EXPANDED=1 opens the now-playing view once a song starts (for snapshots);
+    /// LAB_EXPANDED=lyrics opens it with the lyrics panel.
     var expanded = false
 
     func load() async {
@@ -53,6 +55,7 @@ final class LabModel {
                 try YTDLPResolver(auth: $0, cookiesFile: headers.deletingLastPathComponent().appendingPathComponent("cookies.txt"))
             } ?? YTDLPResolver()
             engine = PlayerEngine(streams: StreamCache(resolver: resolver), ytmusic: yt)
+            lyrics = LyricsStore(ytmusic: yt)
 
             if auth != nil, let liked = try? await yt.likedSongs(limit: 25) {
                 sections.append(("Liked music", liked.tracks))
@@ -124,7 +127,7 @@ struct LabView: View {
         .overlay {
             if model.expanded, let engine = model.engine {
                 // Grows up out of the capsule at the bottom of the window.
-                NowPlayingView(engine: engine, isLyricsOpen: $lyricsOpen, isQueueOpen: $queueOpen) {
+                NowPlayingView(engine: engine, lyrics: model.lyrics, isLyricsOpen: $lyricsOpen, isQueueOpen: $queueOpen) {
                     model.expanded = false
                 }
                 .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
@@ -132,6 +135,9 @@ struct LabView: View {
         }
         .ignoresSafeArea()
         .animation(.spring(response: 0.45, dampingFraction: 0.86), value: model.expanded)
+        .onChange(of: model.expanded) { _, open in
+            if open, ProcessInfo.processInfo.environment["LAB_EXPANDED"] == "lyrics" { lyricsOpen = true }
+        }
     }
 
     private func row(_ track: Track) -> some View {
