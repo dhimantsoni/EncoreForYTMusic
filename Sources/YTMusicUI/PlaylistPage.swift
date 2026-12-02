@@ -240,7 +240,6 @@ private struct TrackListHeader: View {
         .foregroundStyle(.secondary)
         .frame(height: 26)
         .padding(.horizontal, 26)
-        .overlay(alignment: .bottom) { Divider().padding(.horizontal, 26) }
         .padding(.bottom, 4)
     }
 }
