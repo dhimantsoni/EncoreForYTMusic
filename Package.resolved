@@ -14,8 +14,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/dhimantsoni/YTMusicKit.git",
       "state" : {
-        "revision" : "7aefd174c317102307829baed7ce0cfa4af9659b",
-        "version" : "0.4.0"
+        "revision" : "b571e907128d1a306bf7e44ae0971f454641a1d4",
+        "version" : "0.5.0"
       }
     }
   ],
