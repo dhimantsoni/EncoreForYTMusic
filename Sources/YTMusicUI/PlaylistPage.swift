@@ -202,7 +202,7 @@ struct CollectionHeader: View {
 }
 
 /// Filled accent buttons for Play and Shuffle; the label is dark enough to read on the accent.
-private struct AccentPillStyle: ButtonStyle {
+struct AccentPillStyle: ButtonStyle {
     let accent: Color
 
     func makeBody(configuration: Configuration) -> some View {

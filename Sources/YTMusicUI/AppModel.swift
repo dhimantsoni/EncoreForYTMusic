@@ -92,7 +92,8 @@ public final class AppModel {
     }
 
     #if DEBUG
-    /// YTM_PAGE=<playlistId> opens that playlist's page on launch (YTM_PAGE=explore opens Explore;
+    /// YTM_PAGE=<playlistId> opens that playlist's page on launch (YTM_PAGE=explore opens Explore,
+    /// library:recent|artists|albums|songs a Library page;
     /// YTM_SEARCH=<query> searches).
     static var debugPage: PlaylistSummary? {
         guard let id = ProcessInfo.processInfo.environment["YTM_PAGE"], !id.contains(":") else { return nil }

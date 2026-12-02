@@ -70,6 +70,9 @@ public struct MainWindow: View {
             let debugPage = ProcessInfo.processInfo.environment["YTM_PAGE"] ?? ""
             if debugPage.hasPrefix("album:") { model.selection = .album(String(debugPage.dropFirst(6))) }
             if debugPage.hasPrefix("artist:") { model.selection = .artist(String(debugPage.dropFirst(7))) }
+            let libraryPages: [String: SidebarItem] = ["library:recent": .recentlyAdded, "library:artists": .artists,
+                                                       "library:albums": .albums, "library:songs": .songs]
+            if let item = libraryPages[debugPage] { model.selection = item }
             if debugPage == "explore" { model.selection = .explore }
             else if let page = AppModel.debugPage { model.selection = .playlist(page) }
             await model.debugHooks()
@@ -93,6 +96,14 @@ public struct MainWindow: View {
             AlbumPage(model: model, browseId: id).id("album-" + id)
         case .artist(let id):
             ArtistPage(model: model, browseId: id).id("artist-" + id)
+        case .recentlyAdded:
+            LibraryPage(model: model, section: .recent, title: "Recently added").id("recent")
+        case .artists:
+            LibraryPage(model: model, section: .artists, title: "Artists").id("artists")
+        case .albums:
+            LibraryPage(model: model, section: .albums, title: "Albums").id("albums")
+        case .songs:
+            LibraryPage(model: model, section: .songs, title: "Songs").id("songs")
         case .liked:
             PlaylistPage(model: model, title: "Liked music") { try await model.ytmusic.likedSongs(limit: $0) }
                 .id("liked")
