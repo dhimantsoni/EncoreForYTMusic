@@ -11,3 +11,5 @@ DerivedData/
 headers.txt
 cookies.txt
 *.cookies
+# Xcode command-line builds (xcodebuild -derivedDataPath build)
+Encore/build/
