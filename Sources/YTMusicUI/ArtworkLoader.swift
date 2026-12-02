@@ -50,6 +50,17 @@ public final class ArtworkLoader {
         return color
     }
 
+    /// The accent color for a playlist or album cover.
+    public func accent(for thumbnails: [Thumbnail]) async -> NSColor? {
+        guard let thumb = thumbnails.best(atLeast: 120) ?? thumbnails.last else { return nil }
+        let url = thumb.resized(to: 120)
+        if let known = accents[url] { return known }
+        guard let image = await image(at: url) else { return nil }
+        let color = await Task.detached(priority: .utility) { ArtworkPalette.dominantColor(in: image) }.value
+        accents[url] = color
+        return color
+    }
+
     static func url(for track: Track, points: CGFloat) -> URL? {
         guard let thumb = track.thumbnails.best(atLeast: Int(points * 2)) ?? track.thumbnails.last else { return nil }
         return thumb.resized(to: Int(points * 2))

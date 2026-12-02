@@ -48,6 +48,7 @@ public struct MainWindow: View {
         .task {
             await model.load()
             #if DEBUG
+            if let page = AppModel.debugPage { selection = .playlist(page) }
             await model.debugHooks()
             #endif
         }
@@ -60,10 +61,10 @@ public struct MainWindow: View {
     @ViewBuilder private var page: some View {
         switch selection {
         case .liked:
-            PlaylistPage(model: model, title: "Liked music") { try await model.ytmusic.likedSongs() }
+            PlaylistPage(model: model, title: "Liked music") { try await model.ytmusic.likedSongs(limit: $0) }
                 .id("liked")
         case .playlist(let p):
-            PlaylistPage(model: model, title: p.title) { try await model.ytmusic.playlist(p.playlistId) }
+            PlaylistPage(model: model, title: p.title) { try await model.ytmusic.playlist(p.playlistId, limit: $0) }
                 .id(p.playlistId)
         case let item?:
             PlaceholderPage(title: item.title)
@@ -73,13 +74,18 @@ public struct MainWindow: View {
     }
 }
 
-/// Hides the window toolbar (sidebar button, search) while the now-playing view is up (macOS 15+).
+/// No title bar strip: the window title is removed and the toolbar has no background, so
+/// each page and its artwork color run up to the traffic lights. The whole toolbar
+/// (sidebar button) hides while the now-playing view is up (macOS 15+).
 private struct HidesToolbar: ViewModifier {
     let hidden: Bool
 
     func body(content: Content) -> some View {
         if #available(macOS 15, *) {
-            content.toolbarVisibility(hidden ? .hidden : .automatic, for: .windowToolbar)
+            content
+                .toolbar(removing: .title)
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                .toolbarVisibility(hidden ? .hidden : .automatic, for: .windowToolbar)
         } else {
             content
         }
@@ -195,51 +201,5 @@ private struct PlaceholderPage: View {
         .padding(.horizontal, 28)
         .padding(.top, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-}
-
-/// Liked music and playlists as a plain list, so songs can be played while the real
-/// page (large header, designed track rows) is still to come.
-private struct PlaylistPage: View {
-    let model: AppModel
-    let title: String
-    let load: () async throws -> Playlist
-
-    @State private var tracks: [Track] = []
-    @State private var failed = false
-
-    var body: some View {
-        List {
-            Text(title)
-                .font(.system(size: 26, weight: .bold))
-                .padding(.vertical, 8)
-                .listRowSeparator(.hidden)
-            if failed {
-                Text("Couldn't load this playlist.").foregroundStyle(.secondary)
-            }
-            ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
-                Button {
-                    model.play(tracks, startAt: index, from: title)
-                } label: {
-                    HStack(spacing: 12) {
-                        ArtworkView(track: track, size: 36, cornerRadius: 5)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(track.title).lineLimit(1)
-                            Text(track.artistLine).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        if model.engine.currentTrack?.videoId == track.videoId {
-                            Image(systemName: "speaker.wave.2.fill").foregroundStyle(.secondary)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .contentMargins(.bottom, 96, for: .scrollContent)
-        .task {
-            do { tracks = try await load().tracks } catch { failed = true }
-        }
     }
 }

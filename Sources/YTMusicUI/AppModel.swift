@@ -50,6 +50,13 @@ public final class AppModel {
     }
 
     #if DEBUG
+    /// YTM_PAGE=<playlistId> opens that playlist's page on launch.
+    static var debugPage: PlaylistSummary? {
+        guard let id = ProcessInfo.processInfo.environment["YTM_PAGE"] else { return nil }
+        let json = #"{"playlistId":"\#(id)","title":"","authors":[],"thumbnails":[]}"#
+        return try? JSONDecoder().decode(PlaylistSummary.self, from: Data(json.utf8))
+    }
+
     /// YTM_SNAPSHOT=<dir> writes the window to PNGs a few times (for design review);
     /// YTM_PLAY=liked plays the first liked song; YTM_EXPAND=1 opens the now-playing view.
     public func debugHooks() async {
