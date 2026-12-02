@@ -14,14 +14,13 @@ import YTMusicKit
 /// now-playing view covering everything when it's open.
 public struct MainWindow: View {
     @Bindable var model: AppModel
-    @State private var selection: SidebarItem? = .home
     @State private var search = ""
 
     public init(model: AppModel) { self.model = model }
 
     public var body: some View {
         NavigationSplitView {
-            Sidebar(model: model, selection: $selection)
+            Sidebar(model: model, selection: $model.selection)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } detail: {
             ZStack(alignment: .bottom) {
@@ -48,7 +47,8 @@ public struct MainWindow: View {
         .task {
             await model.load()
             #if DEBUG
-            if let page = AppModel.debugPage { selection = .playlist(page) }
+            if ProcessInfo.processInfo.environment["YTM_PAGE"] == "explore" { model.selection = .explore }
+            else if let page = AppModel.debugPage { model.selection = .playlist(page) }
             await model.debugHooks()
             #endif
         }
@@ -59,7 +59,13 @@ public struct MainWindow: View {
     }
 
     @ViewBuilder private var page: some View {
-        switch selection {
+        switch model.selection {
+        case .home:
+            FeedPage(model: model, title: "Home") { try await model.ytmusic.home(params: $0) }
+                .id("home")
+        case .explore:
+            FeedPage(model: model, title: "Explore") { _ in try await model.ytmusic.explore() }
+                .id("explore")
         case .liked:
             PlaylistPage(model: model, title: "Liked music") { try await model.ytmusic.likedSongs(limit: $0) }
                 .id("liked")

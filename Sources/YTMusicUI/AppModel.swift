@@ -27,6 +27,11 @@ public final class AppModel {
     public var isLyricsOpen = false
     public var isQueueOpen = false
 
+    /// The page the window shows; set from the sidebar, or by cards that open a playlist.
+    var selection: SidebarItem? = .home
+
+    func open(_ item: SidebarItem) { selection = item }
+
     /// Where `ytm-cli login` saves the browser session.
     static let supportFolder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Encore")
@@ -50,7 +55,7 @@ public final class AppModel {
     }
 
     #if DEBUG
-    /// YTM_PAGE=<playlistId> opens that playlist's page on launch.
+    /// YTM_PAGE=<playlistId> opens that playlist's page on launch (YTM_PAGE=explore opens Explore).
     static var debugPage: PlaylistSummary? {
         guard let id = ProcessInfo.processInfo.environment["YTM_PAGE"] else { return nil }
         let json = #"{"playlistId":"\#(id)","title":"","authors":[],"thumbnails":[]}"#
