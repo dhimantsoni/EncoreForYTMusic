@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/dhimantsoni/PlayerKit.git",
       "state" : {
-        "revision" : "1fefdcdbc976dd615f459f1e73f6f095cce21112",
-        "version" : "0.2.0"
+        "revision" : "4dd095035aca29f5bd78ca4b8ee88b874b19aa98",
+        "version" : "0.3.0"
       }
     },
     {

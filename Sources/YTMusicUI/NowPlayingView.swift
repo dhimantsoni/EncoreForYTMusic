@@ -104,7 +104,7 @@ public struct NowPlayingView: View {
                 if isLyricsOpen { isQueueOpen = false }
             }
             GlassIconButton(symbol: "list.bullet", help: isQueueOpen ? "Hide queue" : "Playing next",
-                            isOn: isQueueOpen) {
+                            isOn: isQueueOpen, fillSuffix: false) {
                 isQueueOpen.toggle()
                 if isQueueOpen { isLyricsOpen = false }
             }
@@ -116,20 +116,20 @@ public struct NowPlayingView: View {
 
     // MARK: Panel
 
-    /// Lyrics, or the queue (still a placeholder).
+    /// Lyrics or the queue.
     @ViewBuilder private var panel: some View {
-        if isLyricsOpen, let lyrics {
-            LyricsPanel(engine: engine, store: lyrics)
-                .padding(.top, 76)
-                .padding(.bottom, 56)
-                .padding(.trailing, 64)
-        } else {
-            Text("Playing next")
-                .font(.system(size: 28, weight: .bold))
-                .foregroundStyle(.white.opacity(0.35))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(.leading, 20)
+        Group {
+            if isLyricsOpen, let lyrics {
+                LyricsPanel(engine: engine, store: lyrics)
+            } else {
+                QueuePanel(engine: engine)
+                    .frame(maxWidth: 520, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
+        .padding(.top, 76)
+        .padding(.bottom, 56)
+        .padding(.trailing, 64)
     }
 }
 
@@ -313,11 +313,13 @@ struct GlassIconButton: View {
     let symbol: String
     let help: String
     var isOn = false
+    /// Switch to the symbol's ".fill" variant when on (not every symbol has one).
+    var fillSuffix = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isOn ? symbol + ".fill" : symbol)
+            Image(systemName: isOn && fillSuffix ? symbol + ".fill" : symbol)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(isOn ? Color.black.opacity(0.85) : .primary)
                 .frame(width: 28, height: 28)

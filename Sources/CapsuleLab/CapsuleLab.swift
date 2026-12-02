@@ -42,7 +42,7 @@ final class LabModel {
     var sections: [(title: String, tracks: [Track])] = []
     var status = "Loading…"
     /// LAB_EXPANDED=1 opens the now-playing view once a song starts (for snapshots);
-    /// LAB_EXPANDED=lyrics opens it with the lyrics panel.
+    /// LAB_EXPANDED=lyrics or =queue opens it with that panel.
     var expanded = false
 
     func load() async {
@@ -136,7 +136,9 @@ struct LabView: View {
         .ignoresSafeArea()
         .animation(.spring(response: 0.45, dampingFraction: 0.86), value: model.expanded)
         .onChange(of: model.expanded) { _, open in
-            if open, ProcessInfo.processInfo.environment["LAB_EXPANDED"] == "lyrics" { lyricsOpen = true }
+            let panel = ProcessInfo.processInfo.environment["LAB_EXPANDED"]
+            if open, panel == "lyrics" { lyricsOpen = true }
+            if open, panel == "queue" { queueOpen = true }
         }
     }
 
