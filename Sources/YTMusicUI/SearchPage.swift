@@ -278,7 +278,12 @@ private struct TopResultCard: View {
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.primary.opacity(0.07)))
             .contentShape(Rectangle())
             .onTapGesture {
-                if case .playlist(let p) = item { model.open(.playlist(p)) }
+                switch item {
+                case .playlist(let p): model.open(.playlist(p))
+                case .album(let a): model.open(.album(a.browseId))
+                case .artist(let a): model.open(.artist(a.browseId))
+                default: break
+                }
             }
         }
     }
@@ -314,8 +319,16 @@ private struct TopResultCard: View {
                 }
             } label: { Label("Play", systemImage: "play.fill") }
             .buttonStyle(TopResultButtonStyle(filled: true))
+        case .album(let a):
+            Button {
+                Task {
+                    guard let album = try? await model.ytmusic.album(a.browseId) else { return }
+                    model.engine.play(album.tracks, source: album.title)
+                }
+            } label: { Label("Play", systemImage: "play.fill") }
+            .buttonStyle(TopResultButtonStyle(filled: true))
         default:
-            EmptyView() // album and artist pages come in a later step
+            EmptyView() // artists: the card opens their page
         }
     }
 }

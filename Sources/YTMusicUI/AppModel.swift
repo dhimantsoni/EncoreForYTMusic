@@ -27,10 +27,27 @@ public final class AppModel {
     public var isLyricsOpen = false
     public var isQueueOpen = false
 
-    /// The page the window shows; set from the sidebar, or by cards that open a playlist.
+    /// The page the window shows; set from the sidebar, or by cards that open a page.
     var selection: SidebarItem? = .home
+    /// Pages opened from other pages, for the back button. The sidebar starts afresh.
+    private(set) var history: [SidebarItem] = []
 
-    func open(_ item: SidebarItem) { selection = item }
+    func open(_ item: SidebarItem) {
+        guard item != selection else { return }
+        if let selection { history.append(selection) }
+        selection = item
+    }
+
+    func goBack() {
+        guard let previous = history.popLast() else { return }
+        selection = previous
+    }
+
+    /// For the sidebar: picking a row starts a new trail.
+    var sidebarSelection: SidebarItem? {
+        get { selection }
+        set { history = []; selection = newValue }
+    }
 
     /// The last searches, newest first (kept on this Mac only).
     private(set) var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
@@ -78,7 +95,7 @@ public final class AppModel {
     /// YTM_PAGE=<playlistId> opens that playlist's page on launch (YTM_PAGE=explore opens Explore;
     /// YTM_SEARCH=<query> searches).
     static var debugPage: PlaylistSummary? {
-        guard let id = ProcessInfo.processInfo.environment["YTM_PAGE"] else { return nil }
+        guard let id = ProcessInfo.processInfo.environment["YTM_PAGE"], !id.contains(":") else { return nil }
         let json = #"{"playlistId":"\#(id)","title":"","authors":[],"thumbnails":[]}"#
         return try? JSONDecoder().decode(PlaylistSummary.self, from: Data(json.utf8))
     }

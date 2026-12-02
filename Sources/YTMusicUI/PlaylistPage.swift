@@ -36,9 +36,12 @@ struct PlaylistPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let playlist {
-                    PlaylistHeader(playlist: playlist, accent: accent,
-                                   play: { play(from: 0) }, shuffle: shuffle,
-                                   startRadio: startRadio)
+                    CollectionHeader(thumbnails: playlist.thumbnails, title: playlist.title,
+                                     owner: playlist.authors.map(\.name).joined(separator: ", "),
+                                     onOwner: ownerAction(playlist),
+                                     details: [playlist.subtitle, playlist.secondSubtitle].compactMap { $0 }.joined(separator: " • "),
+                                     description: playlist.description, accent: accent,
+                                     play: { play(from: 0) }, shuffle: shuffle, startRadio: startRadio)
                         .padding(.horizontal, 28)
                         .padding(.top, 24)
                         .padding(.bottom, 26)
@@ -106,12 +109,26 @@ struct PlaylistPage: View {
         guard let first = tracks.first else { return }
         Task { try? await model.engine.playRadio(for: first) }
     }
+
+    /// Owners that are artists (channel ids "UC…") open their artist page.
+    private func ownerAction(_ playlist: Playlist) -> (() -> Void)? {
+        guard let id = playlist.authors.first?.id, id.hasPrefix("UC") else { return nil }
+        return { model.open(.artist(id)) }
+    }
 }
 
 // MARK: - Header
 
-private struct PlaylistHeader: View {
-    let playlist: Playlist
+/// The large header of a playlist or album: cover, title, owner in the accent (a link
+/// when it's an artist), details, description, and Play / Shuffle / "…".
+struct CollectionHeader: View {
+    let thumbnails: [Thumbnail]
+    let title: String
+    let owner: String
+    var onOwner: (() -> Void)?
+    /// YouTube's "•"-separated subtitle lines, shown with "·".
+    let details: String
+    let description: String?
     let accent: Color
     let play: () -> Void
     let shuffle: () -> Void
@@ -119,27 +136,32 @@ private struct PlaylistHeader: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 24) {
-            ThumbnailView(thumbnails: playlist.thumbnails, size: 220, cornerRadius: 10)
+            ThumbnailView(thumbnails: thumbnails, size: 220, cornerRadius: 10)
                 .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(playlist.title)
+                Text(title)
                     .font(.system(size: 30, weight: .bold))
                     .lineLimit(2)
-                if !playlist.authors.isEmpty {
-                    Text(playlist.authors.map(\.name).joined(separator: ", "))
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
-                        .padding(.top, 2)
+                if !owner.isEmpty {
+                    Button { onOwner?() } label: {
+                        Text(owner)
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(accent)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(onOwner == nil)
+                    .help(onOwner == nil ? "" : "Go to \(owner)")
+                    .padding(.top, 2)
                 }
-                if !details.isEmpty {
-                    Text(details)
+                if !shownDetails.isEmpty {
+                    Text(shownDetails)
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .padding(.top, 6)
                 }
-                if let description = playlist.description, !description.isEmpty {
+                if let description, !description.isEmpty {
                     Text(description)
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
@@ -173,12 +195,9 @@ private struct PlaylistHeader: View {
         }
     }
 
-    /// "Playlist · 2026 · 52 songs · 3 hours, 23 minutes" from YouTube Music's two subtitle lines.
-    private var details: String {
-        [playlist.subtitle, playlist.secondSubtitle]
-            .compactMap { $0 }
-            .joined(separator: " • ")
-            .replacingOccurrences(of: " • ", with: " · ")
+    /// "Playlist · 2026 · 52 songs · 3 hours, 23 minutes".
+    private var shownDetails: String {
+        details.replacingOccurrences(of: " • ", with: " · ")
     }
 }
 
@@ -201,21 +220,30 @@ private struct AccentPillStyle: ButtonStyle {
 // MARK: - Track list
 
 /// Song, artist and album share the width 2.2 : 1.4 : 1.4; the other columns are fixed.
+/// Album pages drop the artwork and album columns (song and artist share 2.6 : 1.4).
 struct TrackColumns: Layout {
-    static let fixed: [CGFloat] = [26, 28, 0, 0, 0, 44, 20]
-    static let weights: [CGFloat] = [0, 0, 2.2, 1.4, 1.4, 0, 0]
+    var albumStyle = false
     let spacing: CGFloat = 12
+
+    private var fixed: [CGFloat] { albumStyle ? [26, 0, 0, 0, 0, 44, 20] : [26, 28, 0, 0, 0, 44, 20] }
+    private var weights: [CGFloat] { albumStyle ? [0, 0, 2.6, 1.4, 0, 0, 0] : [0, 0, 2.2, 1.4, 1.4, 0, 0] }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         CGSize(width: proposal.width ?? 600, height: 40)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let flexible = bounds.width - Self.fixed.reduce(0, +) - spacing * CGFloat(subviews.count - 1)
-        let total = Self.weights.reduce(0, +)
+        let shown = zip(fixed, weights).filter { $0 > 0 || $1 > 0 }.count
+        let flexible = bounds.width - fixed.reduce(0, +) - spacing * CGFloat(shown - 1)
+        let total = weights.reduce(0, +)
         var x = bounds.minX
-        for (i, view) in subviews.enumerated() where i < Self.fixed.count {
-            let w = Self.fixed[i] + max(flexible, 0) * Self.weights[i] / total
+        for (i, view) in subviews.enumerated() where i < fixed.count {
+            let w = fixed[i] + max(flexible, 0) * weights[i] / total
+            // Hidden columns take no width and no gap.
+            guard w > 0 else {
+                view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: .zero)
+                continue
+            }
             let size = view.sizeThatFits(ProposedViewSize(width: w, height: bounds.height))
             let align: CGFloat = i == 0 || i == 5 ? w - size.width : 0   // number and time sit right
             view.place(at: CGPoint(x: x + align, y: bounds.midY), anchor: .leading,
@@ -251,6 +279,9 @@ struct TrackRow: View {
     let isStriped: Bool
     let accent: Color
     let isSelected: Bool
+    /// On album pages: the album's artists. Hides artwork and album, and shows a song's
+    /// artists only when they differ (features).
+    var albumArtists: [String]? = nil
     let onPlay: () -> Void
     let onSelect: () -> Void
 
@@ -258,10 +289,15 @@ struct TrackRow: View {
 
     private var isCurrent: Bool { engine.currentTrack?.videoId == track.videoId }
 
+    private var artistText: String {
+        guard let albumArtists else { return track.artistLine }
+        return track.artists.map(\.name) == albumArtists ? "" : track.artistLine
+    }
+
     var body: some View {
-        TrackColumns {
+        TrackColumns(albumStyle: albumArtists != nil) {
             leading
-            ArtworkView(track: track, size: 28, cornerRadius: 4)
+            if albumArtists == nil { ArtworkView(track: track, size: 28, cornerRadius: 4) } else { Color.clear.frame(width: 0) }
             HStack(spacing: 5) {
                 Text(track.title)
                     .foregroundStyle(isCurrent ? accent : .primary)
@@ -269,8 +305,8 @@ struct TrackRow: View {
                     .lineLimit(1)
                 if track.isExplicit { ExplicitBadge() }
             }
-            Text(track.artistLine).foregroundStyle(.secondary).lineLimit(1)
-            Text(track.album?.name ?? "").foregroundStyle(.secondary).lineLimit(1)
+            Text(artistText).foregroundStyle(.secondary).lineLimit(1)
+            Text(albumArtists == nil ? track.album?.name ?? "" : "").foregroundStyle(.secondary).lineLimit(1)
             Text(track.duration.map(ProgressBar.format) ?? "")
                 .font(.system(size: 12).monospacedDigit())
                 .foregroundStyle(.secondary)
