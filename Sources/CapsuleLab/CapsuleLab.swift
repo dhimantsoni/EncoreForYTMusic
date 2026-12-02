@@ -29,6 +29,9 @@ struct CapsuleLab: App {
                 .frame(minWidth: 860, minHeight: 560)
                 .task { await model.load() }
         }
+        // Content runs under the title bar, so the now-playing view can cover the whole
+        // window with its controls beside the traffic lights.
+        .windowStyle(.hiddenTitleBar)
     }
 }
 
@@ -37,6 +40,8 @@ final class LabModel {
     var engine: PlayerEngine?
     var sections: [(title: String, tracks: [Track])] = []
     var status = "Loading…"
+    /// LAB_EXPANDED=1 opens the now-playing view once a song starts (for snapshots).
+    var expanded = false
 
     func load() async {
         do {
@@ -66,6 +71,7 @@ final class LabModel {
                 if p.count == 2, sections.indices.contains(p[0]), sections[p[0]].tracks.indices.contains(p[1]) {
                     try? await engine?.playRadio(for: sections[p[0]].tracks[p[1]])
                 }
+                if ProcessInfo.processInfo.environment["LAB_EXPANDED"] != nil { expanded = true }
             }
             // LAB_SNAPSHOT=<dir> writes the window to PNGs every few seconds (for design review).
             if let dir = ProcessInfo.processInfo.environment["LAB_SNAPSHOT"] {
@@ -85,10 +91,9 @@ final class LabModel {
 }
 
 struct LabView: View {
-    let model: LabModel
+    @Bindable var model: LabModel
     @State private var lyricsOpen = false
     @State private var queueOpen = false
-    @State private var expandedTapped = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -105,23 +110,28 @@ struct LabView: View {
                 }
             }
             .contentMargins(.bottom, 96, for: .scrollContent)
+            .contentMargins(.top, 28, for: .scrollContent)
 
             if let engine = model.engine {
                 MiniPlayerCapsule(engine: engine, isLyricsOpen: $lyricsOpen, isQueueOpen: $queueOpen) {
-                    expandedTapped.toggle()
+                    model.expanded = true
                 }
                 .frame(maxWidth: 760)
                 .padding(.horizontal, 32)
                 .padding(.bottom, 18)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if expandedTapped {
-                Text("Capsule clicked: the full now-playing view opens here (next step)")
-                    .font(.caption).padding(8).background(.regularMaterial, in: Capsule()).padding()
-                    .onTapGesture { expandedTapped = false }
+        .overlay {
+            if model.expanded, let engine = model.engine {
+                // Grows up out of the capsule at the bottom of the window.
+                NowPlayingView(engine: engine, isLyricsOpen: $lyricsOpen, isQueueOpen: $queueOpen) {
+                    model.expanded = false
+                }
+                .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
             }
         }
+        .ignoresSafeArea()
+        .animation(.spring(response: 0.45, dampingFraction: 0.86), value: model.expanded)
     }
 
     private func row(_ track: Track) -> some View {
