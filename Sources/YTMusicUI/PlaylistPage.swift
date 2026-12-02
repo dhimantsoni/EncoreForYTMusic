@@ -1,0 +1,362 @@
+//
+//  PlaylistPage.swift
+//  YTMusicClient
+//
+//  Created by Dhimant Soni on 12/3/26.
+//
+
+import AppKit
+import PlayerKit
+import SwiftUI
+import YTMusicKit
+
+/// A playlist (or Liked music) as a page (DESIGN.md → Playlist page, Track rows): a large
+/// header tinted from the cover, then the songs as striped rows.
+struct PlaylistPage: View {
+    let model: AppModel
+    let title: String
+    /// Loads the playlist with at most this many songs; the rest come through its continuation.
+    let load: (Int) async throws -> Playlist
+
+    @State private var playlist: Playlist?
+    @State private var tracks: [Track] = []
+    @State private var failed = false
+    @State private var tint: NSColor?
+    @State private var selection: String?
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// Songs loaded before the page shows; the rest follow in the background.
+    private static let firstPage = 100
+
+    private var accent: Color {
+        tint.map { ArtworkPalette.readable($0, dark: colorScheme == .dark) } ?? .accentColor
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if let playlist {
+                    PlaylistHeader(playlist: playlist, accent: accent,
+                                   play: { play(from: 0) }, shuffle: shuffle,
+                                   startRadio: startRadio)
+                        .padding(.horizontal, 28)
+                        .padding(.top, 24)
+                        .padding(.bottom, 26)
+                    TrackListHeader()
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
+                            TrackRow(engine: model.engine, track: track, number: index + 1,
+                                     isStriped: index.isMultiple(of: 2), accent: accent,
+                                     isSelected: selection == "\(index)") {
+                                play(from: index)
+                            } onSelect: {
+                                selection = "\(index)"
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                } else if failed {
+                    Text("Couldn't load this playlist.")
+                        .foregroundStyle(.secondary)
+                        .padding(28)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentMargins(.bottom, 96, for: .scrollContent)
+        .background(alignment: .top) {
+            // A soft wash of the cover's color that fades out under the header.
+            LinearGradient(colors: [Color(nsColor: tint ?? .clear).opacity(colorScheme == .dark ? 0.32 : 0.18), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 360)
+                .ignoresSafeArea()
+                .animation(.easeOut(duration: 0.4), value: tint)
+        }
+        .task { await loadAll() }
+    }
+
+    private func loadAll() async {
+        do {
+            let first = try await load(Self.firstPage)
+            playlist = first
+            tracks = first.tracks
+            tint = await ArtworkLoader.shared.accent(for: first.thumbnails)
+            var token = first.continuation
+            while let t = token, !Task.isCancelled {
+                guard let page = try? await model.ytmusic.playlistMore(continuation: t) else { break }
+                tracks += page.items
+                token = page.continuation
+            }
+        } catch {
+            failed = true
+        }
+    }
+
+    private func play(from index: Int) {
+        guard tracks.indices.contains(index) else { return }
+        model.play(tracks, startAt: index, from: playlist?.title ?? title)
+    }
+
+    private func shuffle() {
+        guard !tracks.isEmpty else { return }
+        model.play(tracks.shuffled(), startAt: 0, from: playlist?.title ?? title)
+    }
+
+    private func startRadio() {
+        guard let first = tracks.first else { return }
+        Task { try? await model.engine.playRadio(for: first) }
+    }
+}
+
+// MARK: - Header
+
+private struct PlaylistHeader: View {
+    let playlist: Playlist
+    let accent: Color
+    let play: () -> Void
+    let shuffle: () -> Void
+    let startRadio: () -> Void
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 24) {
+            ThumbnailView(thumbnails: playlist.thumbnails, size: 220, cornerRadius: 10)
+                .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
+
+            VStack(alignment: .leading, spacing: 0) {
+                Text(playlist.title)
+                    .font(.system(size: 30, weight: .bold))
+                    .lineLimit(2)
+                if !playlist.authors.isEmpty {
+                    Text(playlist.authors.map(\.name).joined(separator: ", "))
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(accent)
+                        .lineLimit(1)
+                        .padding(.top, 2)
+                }
+                if !details.isEmpty {
+                    Text(details)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 6)
+                }
+                if let description = playlist.description, !description.isEmpty {
+                    Text(description)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .frame(maxWidth: 460, alignment: .leading)
+                        .padding(.top, 8)
+                }
+                HStack(spacing: 10) {
+                    Button(action: play) { Label("Play", systemImage: "play.fill") }
+                        .buttonStyle(AccentPillStyle(accent: accent))
+                    Button(action: shuffle) { Label("Shuffle", systemImage: "shuffle") }
+                        .buttonStyle(AccentPillStyle(accent: accent))
+                    Menu {
+                        Button("Start radio", action: startRadio)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 13, weight: .semibold))
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(.primary.opacity(0.1)))
+                            .contentShape(Circle())
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("More")
+                }
+                .padding(.top, 16)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// "Playlist · 2026 · 52 songs · 3 hours, 23 minutes" from YouTube Music's two subtitle lines.
+    private var details: String {
+        [playlist.subtitle, playlist.secondSubtitle]
+            .compactMap { $0 }
+            .joined(separator: " • ")
+            .replacingOccurrences(of: " • ", with: " · ")
+    }
+}
+
+/// Filled accent buttons for Play and Shuffle; the label is dark enough to read on the accent.
+private struct AccentPillStyle: ButtonStyle {
+    let accent: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.black.opacity(0.82))
+            .padding(.horizontal, 18)
+            .frame(height: 30)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(accent))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Track list
+
+/// Song, artist and album share the width 2.2 : 1.4 : 1.4; the other columns are fixed.
+private struct TrackColumns: Layout {
+    static let fixed: [CGFloat] = [26, 28, 0, 0, 0, 44, 20]
+    static let weights: [CGFloat] = [0, 0, 2.2, 1.4, 1.4, 0, 0]
+    let spacing: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 600, height: 40)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let flexible = bounds.width - Self.fixed.reduce(0, +) - spacing * CGFloat(subviews.count - 1)
+        let total = Self.weights.reduce(0, +)
+        var x = bounds.minX
+        for (i, view) in subviews.enumerated() where i < Self.fixed.count {
+            let w = Self.fixed[i] + max(flexible, 0) * Self.weights[i] / total
+            let size = view.sizeThatFits(ProposedViewSize(width: w, height: bounds.height))
+            let align: CGFloat = i == 0 || i == 5 ? w - size.width : 0   // number and time sit right
+            view.place(at: CGPoint(x: x + align, y: bounds.midY), anchor: .leading,
+                       proposal: ProposedViewSize(width: w, height: size.height))
+            x += w + spacing
+        }
+    }
+}
+
+private struct TrackListHeader: View {
+    var body: some View {
+        TrackColumns {
+            Color.clear.frame(width: 0)
+            Color.clear.frame(width: 0)
+            Text("Song")
+            Text("Artist")
+            Text("Album")
+            Text("Time")
+            Color.clear.frame(width: 0)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(.secondary)
+        .frame(height: 26)
+        .padding(.horizontal, 26)
+        .padding(.bottom, 4)
+    }
+}
+
+private struct TrackRow: View {
+    let engine: PlayerEngine
+    let track: Track
+    let number: Int
+    let isStriped: Bool
+    let accent: Color
+    let isSelected: Bool
+    let onPlay: () -> Void
+    let onSelect: () -> Void
+
+    @State private var hovering = false
+
+    private var isCurrent: Bool { engine.currentTrack?.videoId == track.videoId }
+
+    var body: some View {
+        TrackColumns {
+            leading
+            ArtworkView(track: track, size: 28, cornerRadius: 4)
+            HStack(spacing: 5) {
+                Text(track.title)
+                    .foregroundStyle(isCurrent ? accent : .primary)
+                    .fontWeight(isCurrent ? .semibold : .regular)
+                    .lineLimit(1)
+                if track.isExplicit { ExplicitBadge() }
+            }
+            Text(track.artistLine).foregroundStyle(.secondary).lineLimit(1)
+            Text(track.album?.name ?? "").foregroundStyle(.secondary).lineLimit(1)
+            Text(track.duration.map(ProgressBar.format) ?? "")
+                .font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(.secondary)
+            moreMenu.opacity(hovering ? 1 : 0)
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 10)
+        .frame(height: 40)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(background))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture(count: 2, perform: onPlay)
+        .simultaneousGesture(TapGesture().onEnded(onSelect))
+        .contextMenu { menuItems }
+    }
+
+    private var background: Color {
+        if isSelected { return .primary.opacity(0.13) }
+        if hovering { return .primary.opacity(0.08) }
+        return isStriped ? .primary.opacity(0.035) : .clear
+    }
+
+    /// The number, a play button on hover, or the bars for the playing song.
+    @ViewBuilder private var leading: some View {
+        if isCurrent && !hovering {
+            EqualizerBars(isPlaying: engine.isPlaying, color: accent)
+        } else if hovering {
+            Button(action: onPlay) {
+                Image(systemName: "play.fill").font(.system(size: 11))
+            }
+            .buttonStyle(.plain)
+            .help("Play")
+        } else {
+            Text("\(number)")
+                .font(.system(size: 12).monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var moreMenu: some View {
+        Menu { menuItems } label: {
+            Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("More")
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        Button("Play next") { engine.playNext([track]) }
+        Button("Add to queue") { engine.addToQueue([track]) }
+        Divider()
+        Button("Start radio") { Task { try? await engine.playRadio(for: track) } }
+    }
+}
+
+/// A small "E" for explicit songs.
+private struct ExplicitBadge: View {
+    var body: some View {
+        Text("E")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(.secondary)
+            .frame(width: 13, height: 13)
+            .background(RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(.primary.opacity(0.14)))
+            .accessibilityLabel("Explicit")
+    }
+}
+
+/// Three bars that bounce while the song plays and rest while it's paused.
+private struct EqualizerBars: View {
+    let isPlaying: Bool
+    let color: Color
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 20, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(0..<3) { i in
+                    let level = isPlaying ? 0.3 + 0.7 * abs(sin(t * (3.1 + Double(i) * 1.3) + Double(i))) : [0.45, 0.8, 0.6][i]
+                    Capsule().fill(color).frame(width: 2.5, height: 12 * level)
+                }
+            }
+            .frame(width: 14, height: 12, alignment: .bottom)
+        }
+        .accessibilityLabel(isPlaying ? "Playing" : "Paused")
+    }
+}
