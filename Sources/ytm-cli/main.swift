@@ -26,7 +26,7 @@ import YTMusicKit
 // Auth headers are read from --headers <file> or the saved default below.
 
 let defaultHeadersURL = FileManager.default.homeDirectoryForCurrentUser
-    .appendingPathComponent("Library/Application Support/YTMusicClient/headers.txt")
+    .appendingPathComponent("Library/Application Support/Encore/headers.txt")
 
 var args = Array(CommandLine.arguments.dropFirst())
 func option(_ name: String) -> String? {

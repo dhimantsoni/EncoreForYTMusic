@@ -5,7 +5,7 @@ let package = Package(
     name: "YTMusicClient",
     platforms: [.macOS(.v14)],
     products: [
-        // The app's views and model, used by the Xcode app project in YTMusic/.
+        // The app's views and model, used by the Xcode app project in Encore/.
         .library(name: "YTMusicUI", targets: ["YTMusicUI"]),
     ],
     dependencies: [

@@ -6,7 +6,7 @@ xcuserdata/
 DerivedData/
 *.xcodeproj
 # ...except the app itself (its user state stays out through xcuserdata/)
-!YTMusic/YTMusic.xcodeproj
+!Encore/Encore.xcodeproj
 # Never commit auth material
 headers.txt
 cookies.txt
