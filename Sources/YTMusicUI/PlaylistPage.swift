@@ -201,7 +201,7 @@ private struct AccentPillStyle: ButtonStyle {
 // MARK: - Track list
 
 /// Song, artist and album share the width 2.2 : 1.4 : 1.4; the other columns are fixed.
-private struct TrackColumns: Layout {
+struct TrackColumns: Layout {
     static let fixed: [CGFloat] = [26, 28, 0, 0, 0, 44, 20]
     static let weights: [CGFloat] = [0, 0, 2.2, 1.4, 1.4, 0, 0]
     let spacing: CGFloat = 12
@@ -225,7 +225,7 @@ private struct TrackColumns: Layout {
     }
 }
 
-private struct TrackListHeader: View {
+struct TrackListHeader: View {
     var body: some View {
         TrackColumns {
             Color.clear.frame(width: 0)
@@ -244,7 +244,7 @@ private struct TrackListHeader: View {
     }
 }
 
-private struct TrackRow: View {
+struct TrackRow: View {
     let engine: PlayerEngine
     let track: Track
     let number: Int
@@ -330,7 +330,7 @@ private struct TrackRow: View {
 }
 
 /// A small "E" for explicit songs.
-private struct ExplicitBadge: View {
+struct ExplicitBadge: View {
     var body: some View {
         Text("E")
             .font(.system(size: 9, weight: .bold))
@@ -342,7 +342,7 @@ private struct ExplicitBadge: View {
 }
 
 /// Three bars that bounce while the song plays and rest while it's paused.
-private struct EqualizerBars: View {
+struct EqualizerBars: View {
     let isPlaying: Bool
     let color: Color
 

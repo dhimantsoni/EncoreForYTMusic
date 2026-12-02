@@ -41,7 +41,7 @@ struct FeedPage: View {
                         .padding(.horizontal, 28)
                 }
                 ForEach(shelves) { shelf in
-                    ShelfView(model: model, shelf: shelf)
+                    ShelfView(model: model, shelf: ShelfContent(shelf))
                         .onAppear { if shelf.id == shelves.last?.id { Task { await loadMore() } } }
                 }
             }
@@ -94,7 +94,7 @@ struct FeedPage: View {
     }
 }
 
-private struct ChipButton: View {
+struct ChipButton: View {
     let title: String
     let isSelected: Bool
     let action: () -> Void
@@ -117,9 +117,9 @@ private struct ChipButton: View {
 
 /// One shelf: its title with ‹ › arrows that page sideways, over a row of cards, a grid
 /// of songs, or mood and genre buttons. The untitled Explore grid shows as four tiles.
-private struct ShelfView: View {
+struct ShelfView: View {
     let model: AppModel
-    let shelf: Shelf
+    let shelf: ShelfContent
 
     @State private var firstVisible: Int?
     @State private var width: CGFloat = 800
@@ -217,11 +217,37 @@ private struct ShelfView: View {
     }
 }
 
+/// What a shelf shows. Feeds fill it from YouTube Music's shelves; Search builds its own.
+struct ShelfContent {
+    var title: String
+    var strapline: String? = nil
+    var items: [SearchResult] = []
+    var buttons: [NavigationButton] = []
+
+    init(title: String, strapline: String? = nil, items: [SearchResult] = [], buttons: [NavigationButton] = []) {
+        self.title = title
+        self.strapline = strapline
+        self.items = items
+        self.buttons = buttons
+    }
+
+    init(_ shelf: Shelf) {
+        self.init(title: shelf.title, strapline: shelf.strapline, items: shelf.items, buttons: shelf.buttons)
+    }
+
+    /// Songs and videos only: shown as a grid of rows.
+    var isSongList: Bool {
+        !items.isEmpty && items.allSatisfy {
+            switch $0 { case .song, .video, .episode: true; default: false }
+        }
+    }
+}
+
 /// How a shelf lays out its items, and how far one column steps sideways.
 private enum ShelfLayout: Equatable {
     case songs, buttons, cards(CGSize)
 
-    init(shelf: Shelf) {
+    init(shelf: ShelfContent) {
         if !shelf.buttons.isEmpty { self = .buttons; return }
         if shelf.isSongList { self = .songs; return }
         let videos = shelf.items.allSatisfy { if case .video = $0 { true } else { false } }
@@ -248,7 +274,7 @@ private enum ShelfLayout: Equatable {
         }
     }
 
-    func count(in shelf: Shelf, playable: Int) -> Int {
+    func count(in shelf: ShelfContent, playable: Int) -> Int {
         switch self {
         case .songs: playable
         case .buttons: shelf.buttons.count
@@ -281,7 +307,7 @@ private struct PageArrow: View {
 // MARK: - Cards
 
 /// What a card shows and does, for any item a shelf can hold.
-private struct CardModel {
+struct CardModel {
     enum Action { case radio(Track), playlist(PlaylistSummary), none }
 
     let title: String
@@ -314,7 +340,7 @@ private struct CardModel {
     }
 }
 
-private struct CardView: View {
+struct CardView: View {
     let model: AppModel
     let card: CardModel
     let size: CGSize
@@ -396,7 +422,7 @@ private struct CardView: View {
 }
 
 /// Artwork of any shape from a thumbnail list (16:9 for videos, square otherwise).
-private struct CoverImage: View {
+struct CoverImage: View {
     let thumbnails: [Thumbnail]
     let size: CGSize
     let cornerRadius: CGFloat
@@ -421,7 +447,7 @@ private struct CoverImage: View {
     }
 }
 
-private struct ExplicitMark: View {
+struct ExplicitMark: View {
     var body: some View {
         Text("E")
             .font(.system(size: 9, weight: .bold))
@@ -434,7 +460,7 @@ private struct ExplicitMark: View {
 
 // MARK: - Songs grid (Quick picks, Trending)
 
-private struct SongCell: View {
+struct SongCell: View {
     let engine: PlayerEngine
     let track: Track
     @State private var hovering = false
@@ -485,7 +511,7 @@ private struct SongCell: View {
 // MARK: - Buttons
 
 /// A mood or genre with YouTube's color as a stripe down its left edge.
-private struct MoodButton: View {
+struct MoodButton: View {
     let button: NavigationButton
     @State private var hovering = false
 

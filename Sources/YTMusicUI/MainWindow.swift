@@ -15,6 +15,7 @@ import YTMusicKit
 public struct MainWindow: View {
     @Bindable var model: AppModel
     @State private var search = ""
+    @State private var isSearching = false
 
     public init(model: AppModel) { self.model = model }
 
@@ -24,15 +25,24 @@ public struct MainWindow: View {
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } detail: {
             ZStack(alignment: .bottom) {
-                page
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Group {
+                    // The search field takes over the page while it's active or has text;
+                    // Esc clears it and brings the page back.
+                    if isSearching || !search.isEmpty {
+                        SearchPage(model: model, text: $search)
+                    } else {
+                        page
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 MiniPlayerCapsule(engine: model.engine, isLyricsOpen: $model.isLyricsOpen,
                                   isQueueOpen: $model.isQueueOpen) { openNowPlaying() }
                     .padding(.horizontal, 24)
                     .padding(.bottom, 18)
             }
         }
-        .searchable(text: $search, placement: .sidebar, prompt: "Search")
+        .searchable(text: $search, isPresented: $isSearching, placement: .sidebar, prompt: "Search")
+        .onSubmit(of: .search) { model.addRecentSearch(search) }
         .modifier(HidesToolbar(hidden: model.isNowPlayingOpen))
         .overlay {
             if model.isNowPlayingOpen {
@@ -47,6 +57,7 @@ public struct MainWindow: View {
         .task {
             await model.load()
             #if DEBUG
+            if let q = ProcessInfo.processInfo.environment["YTM_SEARCH"] { search = q }
             if ProcessInfo.processInfo.environment["YTM_PAGE"] == "explore" { model.selection = .explore }
             else if let page = AppModel.debugPage { model.selection = .playlist(page) }
             await model.debugHooks()

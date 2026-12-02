@@ -32,6 +32,26 @@ public final class AppModel {
 
     func open(_ item: SidebarItem) { selection = item }
 
+    /// The last searches, newest first (kept on this Mac only).
+    private(set) var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
+
+    func addRecentSearch(_ query: String) {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count > 1 else { return }
+        recentSearches = Array(([q] + recentSearches.filter { $0.caseInsensitiveCompare(q) != .orderedSame }).prefix(10))
+        UserDefaults.standard.set(recentSearches, forKey: "recentSearches")
+    }
+
+    func removeRecentSearch(_ query: String) {
+        recentSearches.removeAll { $0 == query }
+        UserDefaults.standard.set(recentSearches, forKey: "recentSearches")
+    }
+
+    func clearRecentSearches() {
+        recentSearches = []
+        UserDefaults.standard.set(recentSearches, forKey: "recentSearches")
+    }
+
     /// Where `ytm-cli login` saves the browser session.
     static let supportFolder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Encore")
@@ -55,7 +75,8 @@ public final class AppModel {
     }
 
     #if DEBUG
-    /// YTM_PAGE=<playlistId> opens that playlist's page on launch (YTM_PAGE=explore opens Explore).
+    /// YTM_PAGE=<playlistId> opens that playlist's page on launch (YTM_PAGE=explore opens Explore;
+    /// YTM_SEARCH=<query> searches).
     static var debugPage: PlaylistSummary? {
         guard let id = ProcessInfo.processInfo.environment["YTM_PAGE"] else { return nil }
         let json = #"{"playlistId":"\#(id)","title":"","authors":[],"thumbnails":[]}"#
