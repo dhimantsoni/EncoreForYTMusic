@@ -4,6 +4,10 @@ import PackageDescription
 let package = Package(
     name: "YTMusicClient",
     platforms: [.macOS(.v14)],
+    products: [
+        // The app's views and model, used by the Xcode app project in YTMusic/.
+        .library(name: "YTMusicUI", targets: ["YTMusicUI"]),
+    ],
     dependencies: [
         .package(url: "https://github.com/dhimantsoni/YTMusicKit.git", from: "0.2.0"),
         .package(url: "https://github.com/dhimantsoni/PlayerKit.git", from: "0.3.0"),
