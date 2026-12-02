@@ -17,5 +17,6 @@ struct EncoreApp: App {
             ContentView(model: model)
         }
         .defaultSize(width: 1180, height: 760)
+        .commands { AppCommands(model: model) }
     }
 }
