@@ -308,7 +308,7 @@ private struct PageArrow: View {
 
 /// What a card shows and does, for any item a shelf can hold.
 struct CardModel {
-    enum Action { case radio(Track), playlist(PlaylistSummary), none }
+    enum Action { case radio(Track), playlist(PlaylistSummary), album(String), artist(String), none }
 
     let title: String
     let subtitle: String
@@ -326,14 +326,14 @@ struct CardModel {
             title = a.title
             subtitle = ([a.year].compactMap { $0 } + [a.artists.map(\.name).joined(separator: ", ")])
                 .filter { !$0.isEmpty }.joined(separator: " · ")
-            thumbnails = a.thumbnails; isRound = false; isExplicit = a.isExplicit; action = .none
+            thumbnails = a.thumbnails; isRound = false; isExplicit = a.isExplicit; action = .album(a.browseId)
         case .playlist(let p):
             title = p.title
             subtitle = p.subtitle ?? p.authors.map(\.name).joined(separator: ", ")
             thumbnails = p.thumbnails; isRound = false; isExplicit = false; action = .playlist(p)
         case .artist(let a):
             title = a.name; subtitle = a.subtitle ?? "Artist"; thumbnails = a.thumbnails
-            isRound = true; isExplicit = false; action = .none
+            isRound = true; isExplicit = false; action = .artist(a.browseId)
         case .other:
             return nil
         }
@@ -394,13 +394,17 @@ struct CardView: View {
     }
 
     private var canPlay: Bool {
-        if case .none = card.action { return false }
-        return true
+        switch card.action {
+        case .none, .artist: false
+        default: true
+        }
     }
 
     private func open() {
         switch card.action {
         case .playlist(let p): model.open(.playlist(p))
+        case .album(let id): model.open(.album(id))
+        case .artist(let id): model.open(.artist(id))
         case .radio: play()
         case .none: break
         }
@@ -415,7 +419,12 @@ struct CardView: View {
                 guard let list = try? await model.ytmusic.playlist(p.playlistId, limit: 100) else { return }
                 model.engine.play(list.tracks, continuation: nil, source: list.title)
             }
-        case .none:
+        case .album(let id):
+            Task {
+                guard let album = try? await model.ytmusic.album(id) else { return }
+                model.engine.play(album.tracks, source: album.title)
+            }
+        case .artist, .none:
             break
         }
     }
@@ -426,13 +435,19 @@ struct CoverImage: View {
     let thumbnails: [Thumbnail]
     let size: CGSize
     let cornerRadius: CGFloat
+    /// Which part stays in view when the image is cropped to fill (artist banners keep the top).
+    var cropAlignment: Alignment = .center
     @State private var image: NSImage?
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(.quaternary)
             .overlay {
-                if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).transition(.opacity) }
+                if let image {
+                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                        .frame(width: size.width, height: size.height, alignment: cropAlignment)
+                        .transition(.opacity)
+                }
             }
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -463,6 +478,8 @@ struct ExplicitMark: View {
 struct SongCell: View {
     let engine: PlayerEngine
     let track: Track
+    /// Defaults to the artists; artist pages show album and plays instead.
+    var subtitle: String? = nil
     @State private var hovering = false
 
     private var isCurrent: Bool { engine.currentTrack?.videoId == track.videoId }
@@ -486,7 +503,7 @@ struct SongCell: View {
                         .lineLimit(1)
                     if track.isExplicit { ExplicitMark() }
                 }
-                Text(track.artistLine)
+                Text(subtitle ?? track.artistLine)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

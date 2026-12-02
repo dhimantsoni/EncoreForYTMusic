@@ -21,7 +21,7 @@ public struct MainWindow: View {
 
     public var body: some View {
         NavigationSplitView {
-            Sidebar(model: model, selection: $model.selection)
+            Sidebar(model: model, selection: $model.sidebarSelection)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } detail: {
             ZStack(alignment: .bottom) {
@@ -41,6 +41,15 @@ public struct MainWindow: View {
                     .padding(.bottom, 18)
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                if !model.history.isEmpty && !isSearching && search.isEmpty {
+                    Button { model.goBack() } label: { Image(systemName: "chevron.left") }
+                        .help("Back")
+                        .keyboardShortcut("[", modifiers: .command)
+                }
+            }
+        }
         .searchable(text: $search, isPresented: $isSearching, placement: .sidebar, prompt: "Search")
         .onSubmit(of: .search) { model.addRecentSearch(search) }
         .modifier(HidesToolbar(hidden: model.isNowPlayingOpen))
@@ -58,7 +67,10 @@ public struct MainWindow: View {
             await model.load()
             #if DEBUG
             if let q = ProcessInfo.processInfo.environment["YTM_SEARCH"] { search = q }
-            if ProcessInfo.processInfo.environment["YTM_PAGE"] == "explore" { model.selection = .explore }
+            let debugPage = ProcessInfo.processInfo.environment["YTM_PAGE"] ?? ""
+            if debugPage.hasPrefix("album:") { model.selection = .album(String(debugPage.dropFirst(6))) }
+            if debugPage.hasPrefix("artist:") { model.selection = .artist(String(debugPage.dropFirst(7))) }
+            if debugPage == "explore" { model.selection = .explore }
             else if let page = AppModel.debugPage { model.selection = .playlist(page) }
             await model.debugHooks()
             #endif
@@ -77,6 +89,10 @@ public struct MainWindow: View {
         case .explore:
             FeedPage(model: model, title: "Explore") { _ in try await model.ytmusic.explore() }
                 .id("explore")
+        case .album(let id):
+            AlbumPage(model: model, browseId: id).id("album-" + id)
+        case .artist(let id):
+            ArtistPage(model: model, browseId: id).id("artist-" + id)
         case .liked:
             PlaylistPage(model: model, title: "Liked music") { try await model.ytmusic.likedSongs(limit: $0) }
                 .id("liked")
@@ -115,6 +131,8 @@ enum SidebarItem: Hashable {
     case home, explore, radio
     case recentlyAdded, artists, albums, songs, liked
     case playlist(PlaylistSummary)
+    /// Opened from cards and links, not listed in the sidebar.
+    case album(String), artist(String)
 
     var title: String {
         switch self {
@@ -127,6 +145,8 @@ enum SidebarItem: Hashable {
         case .songs: "Songs"
         case .liked: "Liked music"
         case .playlist(let p): p.title
+        case .album: "Album"
+        case .artist: "Artist"
         }
     }
 
@@ -141,6 +161,8 @@ enum SidebarItem: Hashable {
         case .songs: "music.note"
         case .liked: "hand.thumbsup"
         case .playlist: "music.note.list"
+        case .album: "square.stack"
+        case .artist: "music.microphone"
         }
     }
 }
