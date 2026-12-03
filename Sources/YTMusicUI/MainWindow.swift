@@ -161,7 +161,7 @@ private struct HidesToolbar: ViewModifier {
 // MARK: - Sidebar
 
 enum SidebarItem: Hashable {
-    case home, explore, radio
+    case home, explore
     case recentlyAdded, artists, albums, songs, liked
     case playlist(PlaylistSummary)
     /// Opened from cards and links, not listed in the sidebar.
@@ -171,7 +171,6 @@ enum SidebarItem: Hashable {
         switch self {
         case .home: "Home"
         case .explore: "Explore"
-        case .radio: "Radio"
         case .recentlyAdded: "Recently added"
         case .artists: "Artists"
         case .albums: "Albums"
@@ -187,7 +186,6 @@ enum SidebarItem: Hashable {
         switch self {
         case .home: "house"
         case .explore: "safari"
-        case .radio: "dot.radiowaves.left.and.right"
         case .recentlyAdded: "clock"
         case .artists: "music.microphone"
         case .albums: "square.stack"
@@ -207,7 +205,6 @@ extension SidebarItem {
         switch self {
         case .home: "home"
         case .explore: "explore"
-        case .radio: "radio"
         case .recentlyAdded: "recentlyAdded"
         case .artists: "artists"
         case .albums: "albums"
@@ -220,7 +217,7 @@ extension SidebarItem {
 
     /// The page for a saved key; playlists wait for the sidebar to load (see AppModel).
     init?(storageKey: String) {
-        let pages: [SidebarItem] = [.home, .explore, .radio, .recentlyAdded, .artists, .albums, .songs, .liked]
+        let pages: [SidebarItem] = [.home, .explore, .recentlyAdded, .artists, .albums, .songs, .liked]
         guard let page = pages.first(where: { $0.storageKey == storageKey }) else { return nil }
         self = page
     }
@@ -233,7 +230,7 @@ private struct Sidebar: View {
     var body: some View {
         List(selection: $selection) {
             Section {
-                ForEach([SidebarItem.home, .explore, .radio], id: \.self, content: row)
+                ForEach([SidebarItem.home, .explore], id: \.self, content: row)
             }
             Section("Library") {
                 ForEach([SidebarItem.recentlyAdded, .artists, .albums, .songs, .liked], id: \.self, content: row)
