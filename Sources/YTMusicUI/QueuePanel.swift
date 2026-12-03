@@ -18,15 +18,47 @@ struct QueuePanel: View {
 
     /// Enough suggestions to look ahead without building hundreds of rows.
     private let autoplayShown = 25
+    /// The window's side panel lists the songs already played above "Playing next".
+    var showsHistory = false
+
+    /// Played songs, oldest first (the last 50).
+    private var history: [QueueEntry] {
+        guard showsHistory, let current = engine.currentIndex else { return [] }
+        return Array(engine.queue[..<current].suffix(50))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
-                // Lines up with the rows, which the list insets a little.
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
+            if !showsHistory {
+                header
+                    // Lines up with the rows, which the list insets a little.
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+            }
 
             List {
+                if showsHistory {
+                    if !history.isEmpty {
+                        Text("History")
+                            .font(.system(size: 20, weight: .bold))
+                            .padding(.horizontal, 8)
+                            .padding(.bottom, 4)
+                            .queueRowStyle()
+                            .moveDisabled(true)
+                        ForEach(history) { entry in
+                            QueueRow(engine: engine, entry: entry, canRemove: false)
+                                .opacity(0.7)
+                                .queueRowStyle()
+                        }
+                        .moveDisabled(true)
+                    }
+                    header
+                        .padding(.horizontal, 8)
+                        .padding(.top, history.isEmpty ? 0 : 18)
+                        .padding(.bottom, 4)
+                        .queueRowStyle()
+                        .moveDisabled(true)
+                }
                 if engine.upNext.isEmpty {
                     Text("Songs you add play here")
                         .font(.system(size: 13))

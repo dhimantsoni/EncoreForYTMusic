@@ -62,12 +62,10 @@ private struct MenuItems: View {
         }
         .keyboardShortcut("p", modifiers: [.command, .option])
         .disabled(track == nil && !model.isNowPlayingOpen)
-        Button(model.isNowPlayingOpen && model.isLyricsOpen ? "Hide lyrics" : "Lyrics") { showPanel(lyrics: true) }
+        Button(model.isLyricsOpen ? "Hide lyrics" : "Lyrics") { model.togglePanel(lyrics: true) }
             .keyboardShortcut("u", modifiers: [.command, .option])
-            .disabled(track == nil)
-        Button(model.isNowPlayingOpen && model.isQueueOpen ? "Hide playing next" : "Playing next") { showPanel(lyrics: false) }
+        Button(model.isQueueOpen ? "Hide playing next" : "Playing next") { model.togglePanel(lyrics: false) }
             .keyboardShortcut("q", modifiers: [.command, .option])
-            .disabled(track == nil)
         Divider()
     }
 
@@ -141,18 +139,6 @@ private struct MenuItems: View {
             go(to: page)
         } else {
             model.isNowPlayingOpen = true
-        }
-    }
-
-    /// Lyrics and Playing next open in the now-playing view; choosing the open one closes it.
-    private func showPanel(lyrics: Bool) {
-        let isOpen = model.isNowPlayingOpen && (lyrics ? model.isLyricsOpen : model.isQueueOpen)
-        if isOpen {
-            if lyrics { model.isLyricsOpen = false } else { model.isQueueOpen = false }
-        } else {
-            model.isNowPlayingOpen = true
-            model.isLyricsOpen = lyrics
-            model.isQueueOpen = !lyrics
         }
     }
 
