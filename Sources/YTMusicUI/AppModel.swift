@@ -27,6 +27,18 @@ public final class AppModel {
     public var isLyricsOpen = false
     public var isQueueOpen = false
 
+    /// Shows Lyrics (`true`) or Playing next (`false`) beside the page, or in the now-playing
+    /// view when that's open; choosing the open one closes it (capsule buttons, View menu).
+    public func togglePanel(lyrics: Bool) {
+        if lyrics {
+            isLyricsOpen.toggle()
+            if isLyricsOpen { isQueueOpen = false }
+        } else {
+            isQueueOpen.toggle()
+            if isQueueOpen { isLyricsOpen = false }
+        }
+    }
+
     /// The page the window shows; set from the sidebar, or by cards that open a page.
     var selection: SidebarItem? = .home
     /// Pages opened from other pages, for the back button. The sidebar starts afresh.
@@ -112,11 +124,38 @@ public final class AppModel {
     }
 
     /// YTM_SNAPSHOT=<dir> writes the window to PNGs a few times (for design review);
-    /// YTM_PLAY=liked plays the first liked song; YTM_EXPAND=1 opens the now-playing view.
+    /// YTM_PLAY=liked plays the first liked song; YTM_EXPAND=1 opens the now-playing view;
+    /// YTM_PANEL=lyrics|queue presses the capsule's Lyrics or Playing next button.
     public func debugHooks() async {
         let env = ProcessInfo.processInfo.environment
         if env["YTM_PLAY"] == "liked", let liked = try? await ytmusic.likedSongs(limit: 25) {
             play(liked.tracks, startAt: 0, from: "Liked music")
+            if let panel = env["YTM_PANEL"] { // lyrics | queue: what the capsule's buttons do
+                try? await Task.sleep(for: .seconds(2))
+                togglePanel(lyrics: panel == "lyrics")
+                if env["YTM_NEXT"] != nil { engine.next() } // puts a song in History
+                if let dx = env["YTM_DRAG"].flatMap(Double.init) { // drags the panel's left edge by dx points
+                    try? await Task.sleep(for: .seconds(2))
+                    if let window = NSApp.windows.first(where: \.isVisible), let view = window.contentView {
+                        let width = UserDefaults.standard.object(forKey: "sidePanelWidth") as? Double ?? 330
+                        let start = NSPoint(x: view.bounds.width - width + 3, y: view.bounds.midY)
+                        func send(_ type: NSEvent.EventType, _ x: Double) {
+                            if let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: start.y), modifierFlags: [],
+                                                          timestamp: ProcessInfo.processInfo.systemUptime,
+                                                          windowNumber: window.windowNumber, context: nil,
+                                                          eventNumber: 0, clickCount: 1, pressure: 1) { window.sendEvent(e) }
+                        }
+                        send(.leftMouseDown, start.x)
+                        for step in 1...10 { send(.leftMouseDragged, start.x + dx * Double(step) / 10); try? await Task.sleep(for: .milliseconds(16)) }
+                        send(.leftMouseUp, start.x + dx)
+                        print("panel width:", UserDefaults.standard.double(forKey: "sidePanelWidth"))
+                        print("lyrics:", isLyricsOpen, "queue:", isQueueOpen, "nowPlaying:", isNowPlayingOpen,
+                              "track:", engine.currentTrack != nil, "state:", engine.state, "signedIn:", isSignedIn,
+                              "playlists:", playlists.count)
+                        fflush(stdout)
+                    }
+                }
+            }
             if env["YTM_EXPAND"] != nil {
                 try? await Task.sleep(for: .seconds(2))
                 isNowPlayingOpen = true

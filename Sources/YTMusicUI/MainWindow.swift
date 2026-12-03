@@ -16,6 +16,8 @@ public struct MainWindow: View {
     @Bindable var model: AppModel
     @State private var search = ""
     @State private var isSearching = false
+    /// The page keeps at least this much beside the side panel (the capsule is ~680pt wide).
+    private static let minPageWidth: CGFloat = 740
 
     public init(model: AppModel) { self.model = model }
 
@@ -24,22 +26,35 @@ public struct MainWindow: View {
             Sidebar(model: model, selection: $model.sidebarSelection)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } detail: {
-            ZStack(alignment: .bottom) {
-                Group {
-                    // The search field takes over the page while it's active or has text;
-                    // Esc clears it and brings the page back.
-                    if isSearching || !search.isEmpty {
-                        SearchPage(model: model, text: $search)
-                    } else {
-                        page
+            // GeometryReader gives the room the column really has (the page can't be narrower than
+            // the capsule), so the panel never pushes the page past the window.
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    ZStack(alignment: .bottom) {
+                        Group {
+                            // The search field takes over the page while it's active or has text;
+                            // Esc clears it and brings the page back.
+                            if isSearching || !search.isEmpty {
+                                SearchPage(model: model, text: $search)
+                            } else {
+                                page
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        MiniPlayerCapsule(engine: model.engine, isLyricsOpen: $model.isLyricsOpen,
+                                          isQueueOpen: $model.isQueueOpen, onExpand: openNowPlaying,
+                                          onPanel: { model.togglePanel(lyrics: $0) })
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 18)
+                    }
+                    // Lyrics or Playing next beside the page (the now-playing view shows its own).
+                    if (model.isLyricsOpen || model.isQueueOpen) && !model.isNowPlayingOpen {
+                        SidePanel(model: model, maxWidth: geo.size.width - Self.minPageWidth)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                MiniPlayerCapsule(engine: model.engine, isLyricsOpen: $model.isLyricsOpen,
-                                  isQueueOpen: $model.isQueueOpen) { openNowPlaying() }
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 18)
+                .animation(.spring(response: 0.4, dampingFraction: 0.9), value: model.isLyricsOpen || model.isQueueOpen)
             }
+            .frame(minWidth: model.isLyricsOpen || model.isQueueOpen ? Self.minPageWidth + SidePanel.widthRange.lowerBound : nil)
         }
         .toolbar {
             ToolbarItem(placement: .navigation) {

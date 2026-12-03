@@ -20,16 +20,19 @@ public struct MiniPlayerCapsule: View {
     @Binding var isLyricsOpen: Bool
     @Binding var isQueueOpen: Bool
     var onExpand: () -> Void
+    /// Opens (or closes) Lyrics (`true`) or Playing next (`false`) in the now-playing view.
+    var onPanel: (Bool) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var artworkAccent: NSColor?
 
     public init(engine: PlayerEngine, isLyricsOpen: Binding<Bool>, isQueueOpen: Binding<Bool>,
-                onExpand: @escaping () -> Void = {}) {
+                onExpand: @escaping () -> Void = {}, onPanel: @escaping (Bool) -> Void = { _ in }) {
         self.engine = engine
         _isLyricsOpen = isLyricsOpen
         _isQueueOpen = isQueueOpen
         self.onExpand = onExpand
+        self.onPanel = onPanel
     }
 
     private var accent: Color {
@@ -101,9 +104,9 @@ public struct MiniPlayerCapsule: View {
     private var trailingControls: some View {
         HStack(spacing: 13) {
             CapsuleButton(symbol: "quote.bubble", size: 16, tint: isLyricsOpen ? accent : .primary,
-                          help: isLyricsOpen ? "Hide lyrics" : "Lyrics") { isLyricsOpen.toggle() }
+                          help: isLyricsOpen ? "Hide lyrics" : "Lyrics") { onPanel(true) }
             CapsuleButton(symbol: "list.bullet", size: 16, tint: isQueueOpen ? accent : .primary,
-                          help: isQueueOpen ? "Hide queue" : "Playing next") { isQueueOpen.toggle() }
+                          help: isQueueOpen ? "Hide queue" : "Playing next") { onPanel(false) }
             AirPlayButton(player: engine.avPlayer)
                 .frame(width: 20, height: 20)
                 .help("AirPlay")

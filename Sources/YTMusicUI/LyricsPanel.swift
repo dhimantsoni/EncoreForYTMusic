@@ -144,13 +144,14 @@ private struct TimedLyricsView: View {
 
 private struct PlainLyricsView: View {
     let lyrics: Lyrics
+    @Environment(\.lyricsSize) private var lyricsSize
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(lyrics.text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
                     Text(line.isEmpty ? " " : line)
-                        .font(.system(size: 26, weight: .bold))
+                        .font(.system(size: lyricsSize, weight: .bold))
                         .foregroundStyle(.white.opacity(0.85))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
@@ -174,6 +175,7 @@ private struct PlainLyricsView: View {
 
 struct LyricLineView: View {
     enum State { case current, currentPaused, other, readable }
+    @Environment(\.lyricsSize) private var lyricsSize
 
     let text: String
     let state: State
@@ -195,7 +197,7 @@ struct LyricLineView: View {
     var body: some View {
         Button(action: action) {
             Text(text)
-                .font(.system(size: 26, weight: .bold))
+                .font(.system(size: lyricsSize, weight: .bold))
                 .foregroundStyle(.white.opacity(opacity))
                 .blur(radius: blur)
                 .multilineTextAlignment(.leading)
@@ -224,4 +226,9 @@ private struct EdgeFade: View {
             .init(color: .clear, location: 1),
         ], startPoint: .top, endPoint: .bottom)
     }
+}
+
+extension EnvironmentValues {
+    /// Lyric line size: 26pt in the now-playing view, smaller in the window's side panel.
+    @Entry var lyricsSize: CGFloat = 26
 }
