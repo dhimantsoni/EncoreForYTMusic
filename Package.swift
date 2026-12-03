@@ -9,8 +9,8 @@ let package = Package(
         .library(name: "YTMusicUI", targets: ["YTMusicUI"]),
     ],
     dependencies: [
-        .package(path: "../YTMusicKit"), // TEMP until YTMusicKit 0.6.0 is tagged
-        .package(path: "../PlayerKit"), // TEMP until PlayerKit 0.4.0 is tagged
+        .package(url: "https://github.com/dhimantsoni/YTMusicKit.git", from: "0.6.0"),
+        .package(url: "https://github.com/dhimantsoni/PlayerKit.git", from: "0.4.0"),
     ],
     targets: [
         // SwiftUI views for the app (phase 4), built one agreed piece at a time.
