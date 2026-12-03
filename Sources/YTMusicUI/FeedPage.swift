@@ -348,6 +348,11 @@ struct CardView: View {
     @State private var hovering = false
 
     var body: some View {
+        // Settings → Show explicit songs off leaves explicit songs and albums out.
+        if !card.isExplicit || model.settings.showsExplicit { content }
+    }
+
+    private var content: some View {
         VStack(alignment: card.isRound ? .center : .leading, spacing: 2) {
             artwork
                 .padding(.bottom, 6)

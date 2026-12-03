@@ -41,7 +41,7 @@ struct AlbumPage: View {
                         .padding(.bottom, 22)
 
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(album.tracks.enumerated()), id: \.offset) { i, track in
+                        ForEach(Array(model.settings.visible(album.tracks).enumerated()), id: \.offset) { i, track in
                             TrackRow(engine: model.engine, track: track, number: i + 1,
                                      isStriped: i.isMultiple(of: 2), accent: accent, isSelected: selection == i,
                                      albumArtists: album.artists.map(\.name)) {
@@ -102,13 +102,13 @@ struct AlbumPage: View {
     }
 
     private func play(from index: Int) {
-        guard let album, album.tracks.indices.contains(index) else { return }
-        model.play(album.tracks, startAt: index, from: album.title)
+        guard let album, model.settings.visible(album.tracks).indices.contains(index) else { return }
+        model.play(model.settings.visible(album.tracks), startAt: index, from: album.title)
     }
 
     private func shuffle() {
-        guard let album, !album.tracks.isEmpty else { return }
-        model.play(album.tracks.shuffled(), startAt: 0, from: album.title)
+        guard let album, !model.settings.visible(album.tracks).isEmpty else { return }
+        model.play(model.settings.visible(album.tracks).shuffled(), startAt: 0, from: album.title)
     }
 
     private func startRadio() {

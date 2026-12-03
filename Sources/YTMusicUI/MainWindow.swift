@@ -13,6 +13,7 @@ import YTMusicKit
 /// selected page on the right with the capsule player floating over its bottom, and the
 /// now-playing view covering everything when it's open.
 public struct MainWindow: View {
+    @Environment(\.openSettings) private var openSettings
     @Bindable var model: AppModel
     @State private var search = ""
     @State private var isSearching = false
@@ -67,6 +68,8 @@ public struct MainWindow: View {
         .searchable(text: $search, isPresented: $isSearching, placement: .sidebar, prompt: "Search")
         .onSubmit(of: .search) { model.addRecentSearch(search) }
         .onChange(of: model.searchRequest) { isSearching = true }
+        // The ∞ switch in Playing next is the same setting as Settings → Autoplay.
+        .onChange(of: model.engine.autoplay) { _, on in model.settings.autoplay = on }
         .modifier(HidesToolbar(hidden: model.isNowPlayingOpen))
         .overlay {
             if model.isNowPlayingOpen {
@@ -90,6 +93,10 @@ public struct MainWindow: View {
             if let item = libraryPages[debugPage] { model.selection = item }
             if debugPage == "explore" { model.selection = .explore }
             else if let page = AppModel.debugPage { model.selection = .playlist(page) }
+            if let tab = ProcessInfo.processInfo.environment["YTM_SETTINGS"] { // general | playback | account | storage
+                UserDefaults.standard.set(tab, forKey: "settingsTab")
+                openSettings()
+            }
             await model.debugHooks()
             #endif
         }
@@ -190,6 +197,32 @@ enum SidebarItem: Hashable {
         case .album: "square.stack"
         case .artist: "music.microphone"
         }
+    }
+}
+
+extension SidebarItem {
+    /// How Settings → Start on remembers the page ("liked", "playlist:<id>"); album and
+    /// artist pages, opened from other pages, aren't remembered.
+    var storageKey: String? {
+        switch self {
+        case .home: "home"
+        case .explore: "explore"
+        case .radio: "radio"
+        case .recentlyAdded: "recentlyAdded"
+        case .artists: "artists"
+        case .albums: "albums"
+        case .songs: "songs"
+        case .liked: "liked"
+        case .playlist(let p): "playlist:" + p.playlistId
+        case .album, .artist: nil
+        }
+    }
+
+    /// The page for a saved key; playlists wait for the sidebar to load (see AppModel).
+    init?(storageKey: String) {
+        let pages: [SidebarItem] = [.home, .explore, .radio, .recentlyAdded, .artists, .albums, .songs, .liked]
+        guard let page = pages.first(where: { $0.storageKey == storageKey }) else { return nil }
+        self = page
     }
 }
 

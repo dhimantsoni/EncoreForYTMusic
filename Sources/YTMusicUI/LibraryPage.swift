@@ -25,9 +25,9 @@ struct LibraryPage: View {
     @State private var selectedRow: Int?
 
     private var tracks: [Track] {
-        items.compactMap { item -> Track? in
+        model.settings.visible(items.compactMap { item -> Track? in
             switch item { case .song(let t), .video(let t), .episode(let t): t; default: nil }
-        }
+        })
     }
 
     var body: some View {

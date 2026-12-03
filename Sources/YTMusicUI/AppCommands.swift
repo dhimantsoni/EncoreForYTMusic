@@ -108,9 +108,9 @@ private struct MenuItems: View {
             .keyboardShortcut("l", modifiers: [.command, .option])
             .disabled(track == nil)
         Divider()
-        Button("Increase volume") { typingOr(#selector(NSResponder.moveToBeginningOfDocument(_:))) { engine.volume = min(1, engine.volume + 0.1) } }
+        Button("Increase volume") { typingOr(#selector(NSResponder.moveToBeginningOfDocument(_:))) { engine.volume = min(1, engine.volume + Float(model.settings.volumeStep)) } }
             .keyboardShortcut(.upArrow)
-        Button("Decrease volume") { typingOr(#selector(NSResponder.moveToEndOfDocument(_:))) { engine.volume = max(0, engine.volume - 0.1) } }
+        Button("Decrease volume") { typingOr(#selector(NSResponder.moveToEndOfDocument(_:))) { engine.volume = max(0, engine.volume - Float(model.settings.volumeStep)) } }
             .keyboardShortcut(.downArrow)
         Divider()
         Toggle("Shuffle", isOn: Binding(get: { engine.isShuffled }, set: { engine.setShuffle($0) }))
@@ -122,7 +122,7 @@ private struct MenuItems: View {
         }
         Button("Change repeat") { engine.repeatMode = engine.repeatMode.next }
             .keyboardShortcut("r")
-        Toggle("Autoplay", isOn: Binding(get: { engine.autoplay }, set: { engine.autoplay = $0 }))
+        Toggle("Autoplay", isOn: Binding(get: { model.settings.autoplay }, set: { model.settings.autoplay = $0 }))
     }
 
     private var artistId: String? { track?.artists.first(where: { $0.id != nil })?.id }
