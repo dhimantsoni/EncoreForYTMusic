@@ -263,10 +263,12 @@ private struct StorageSettings: View {
 
     @State private var streamCount: Int?
     @State private var artworkBytes = URLCache.shared.currentDiskUsage
-    @State private var tool: (path: String, version: String)?
+    @State private var tool: Tools.Tool?
     @State private var update: UpdateCheck = .idle
 
-    private enum UpdateCheck: Equatable { case idle, checking, upToDate, available(String), failed }
+    private enum UpdateCheck: Equatable {
+        case idle, checking, upToDate, available(String), installing(String), installed(String), failed(String)
+    }
 
     var body: some View {
         Form {
@@ -294,11 +296,10 @@ private struct StorageSettings: View {
             }
             Section {
                 HStack {
-                    SettingLabel("yt-dlp", tool.map { "\(($0.path as NSString).abbreviatingWithTildeInPath) · version \($0.version)" }
-                                 ?? "Not found. Encore looks in \(YTDLPResolver.searchPaths.joined(separator: ", ")).")
+                    SettingLabel("yt-dlp", toolDetail)
                     Spacer()
-                    Button("Check for updates") { Task { await checkForUpdates() } }
-                        .disabled(tool == nil || update == .checking)
+                    Button(tool == nil ? "Install yt-dlp" : "Check for updates") { Task { await checkForUpdates() } }
+                        .disabled(isBusy)
                 }
                 updateRow
             }
@@ -307,7 +308,26 @@ private struct StorageSettings: View {
         .fixedSize(horizontal: false, vertical: true)
         .task {
             await refreshStreams()
-            tool = await Self.findTool()
+            await refreshTool()
+        }
+    }
+
+    /// Which yt-dlp plays songs, and where it came from.
+    private var toolDetail: String {
+        guard let tool else { return "Not installed. Encore needs it to play songs." }
+        let origin = switch tool.source {
+        case .bundled: "Bundled with Encore"
+        case .updated: "Updated by Encore"
+        case .installed: (tool.url.path as NSString).abbreviatingWithTildeInPath
+        }
+        let runtime = Tools.deno != nil ? " · with bundled deno" : ""
+        return "\(origin) · version \(tool.version ?? "unknown")\(runtime)"
+    }
+
+    private var isBusy: Bool {
+        switch update {
+        case .checking, .installing: true
+        default: false
         }
     }
 
@@ -316,54 +336,55 @@ private struct StorageSettings: View {
         case .idle: EmptyView()
         case .checking: Text("Checking…").foregroundStyle(.secondary)
         case .upToDate: Label("yt-dlp is up to date.", systemImage: "checkmark.circle").foregroundStyle(.secondary)
-        case .failed: Text("Couldn't reach GitHub to check.").foregroundStyle(.secondary)
+        case .failed(let message): Text(message).foregroundStyle(.secondary)
         case .available(let latest):
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Version \(latest) is available. To update, run this in Terminal:")
-                Text(updateCommand)
-                    .font(.system(size: 12, design: .monospaced))
-                    .textSelection(.enabled)
+            HStack {
+                Text("Version \(latest) is available.")
+                Spacer()
+                Button("Install update") { Task { await install(latest) } }
+                    .buttonStyle(.borderedProminent)
             }
+        case .installing(let version):
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Installing version \(version)…").foregroundStyle(.secondary)
+            }
+        case .installed(let version):
+            Label("Installed version \(version). It's used from the next song.", systemImage: "checkmark.circle")
+                .foregroundStyle(.secondary)
         }
-    }
-
-    /// Homebrew installs update with brew; the standalone binary updates itself.
-    private var updateCommand: String {
-        guard let path = tool?.path else { return "" }
-        return path.hasPrefix("/opt/homebrew") || path.hasPrefix("/usr/local/Cellar") ? "brew upgrade yt-dlp" : "\(path) -U"
     }
 
     private func refreshStreams() async {
         streamCount = await model.engine.streams.count
     }
 
-    /// The first yt-dlp on Encore's search paths, and what `--version` says.
-    private static func findTool() async -> (path: String, version: String)? {
-        guard let url = YTDLPResolver.searchPaths.map({ URL(fileURLWithPath: $0).appendingPathComponent("yt-dlp") })
-            .first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else { return nil }
-        let version = await Task.detached { () -> String? in
-            let p = Process()
-            p.executableURL = url
-            p.arguments = ["--version"]
-            let out = Pipe()
-            p.standardOutput = out
-            p.standardError = FileHandle.nullDevice
-            guard (try? p.run()) != nil else { return nil }
-            let data = out.fileHandleForReading.readDataToEndOfFile()
-            p.waitUntilExit()
-            return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        }.value
-        return (url.path, version ?? "unknown")
+    private func refreshTool() async {
+        guard var found = Tools.ytdlp else { tool = nil; return }
+        if found.version == nil { found.version = await Tools.version(of: found.url) }
+        tool = found
     }
 
-    /// Reads yt-dlp's latest release from GitHub (public, signed out). Installs nothing.
+    /// Reads yt-dlp's latest release from GitHub (public, signed out); installs it if missing.
     private func checkForUpdates() async {
         update = .checking
-        var request = URLRequest(url: URL(string: "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest")!)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        guard let (data, _) = try? await URLSession.shared.data(for: request),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let latest = json["tag_name"] as? String else { update = .failed; return }
-        update = latest == tool?.version ? .upToDate : .available(latest)
+        guard let latest = try? await Tools.latestYTDLP() else {
+            update = .failed("Couldn't reach GitHub to check.")
+            return
+        }
+        if tool == nil { await install(latest) } else { update = latest == tool?.version ? .upToDate : .available(latest) }
+    }
+
+    /// Downloads, verifies and installs `version`, then plays the next songs with it.
+    private func install(_ version: String) async {
+        update = .installing(version)
+        do {
+            try await Tools.installYTDLP(version)
+            model.settings.refreshResolver()
+            await refreshTool()
+            update = .installed(version)
+        } catch {
+            update = .failed(error.localizedDescription)
+        }
     }
 }
