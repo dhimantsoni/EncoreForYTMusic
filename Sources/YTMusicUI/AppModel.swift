@@ -99,7 +99,7 @@ public final class AppModel {
     }
 
     /// Where `ytm-cli login` saves the browser session.
-    static let supportFolder = FileManager.default.homeDirectoryForCurrentUser
+    nonisolated static let supportFolder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Encore")
 
     public init() {
@@ -108,12 +108,14 @@ public final class AppModel {
         ytmusic = YTMusic(authProvider: { store.auth() })
         let makeResolver: (Bool) -> any StreamResolver = { high in
             let status = store.status
+            let tool = Tools.ytdlp?.url // bundled, updated from Settings, or installed
             let saved = status == .saved ? store.auth().flatMap { auth in
-                store.savedCookiesFile.flatMap { try? YTDLPResolver(auth: auth, cookiesFile: $0) }
+                store.savedCookiesFile.flatMap { try? YTDLPResolver(auth: auth, cookiesFile: $0, executable: tool) }
             } : nil
-            guard var resolver = saved ?? (try? YTDLPResolver()) else { return MissingToolResolver() }
+            guard var resolver = saved ?? (try? YTDLPResolver(executable: tool)) else { return MissingToolResolver() }
+            resolver.extraArguments = Tools.runtimeArguments
             // Safari's own cookies, read by yt-dlp each time, so they're never stale.
-            if status == .safari { resolver.extraArguments = ["--cookies-from-browser", "safari"] }
+            if status == .safari { resolver.extraArguments += ["--cookies-from-browser", "safari"] }
             if !high { resolver.format = "140/bestaudio[ext=m4a]/bestaudio" }
             return resolver
         }
@@ -268,6 +270,6 @@ public final class AppModel {
 /// Stands in when yt-dlp isn't installed, so the app still opens and each song says why it can't play.
 struct MissingToolResolver: StreamResolver {
     func resolve(videoId: String) async throws -> ResolvedStream {
-        throw StreamError.toolMissing("yt-dlp isn't installed (expected in ~/.local/bin)")
+        throw StreamError.toolMissing("yt-dlp isn't installed. Settings → Storage can install it.")
     }
 }

@@ -10,6 +10,22 @@ Native macOS YouTube Music client (personal use), SwiftUI, no WebView.
 
 YTMusicKit and PlayerKit are pulled in as Swift packages from GitHub by version tag.
 
+## Making a DMG
+
+```bash
+scripts/make-dmg.sh
+```
+
+Builds `Encore/build/Encore-<version>-<build>.dmg`: a Release build with yt-dlp and deno inside
+(`Encore.app/Contents/Helpers`), so the Mac it's installed on needs neither. The tools come from
+their official GitHub releases, pinned in the script (override with `YTDLP_VERSION=` /
+`DENO_VERSION=`), and must match the checksums those releases publish. Everything is signed with
+the certificate Xcode signs Encore with. Settings → Storage → Check for updates installs newer
+yt-dlp releases to `~/Library/Application Support/Encore/bin`, which Encore then prefers.
+
+Not notarized (that needs a Developer ID from the paid Apple Developer Program), so on another
+Mac it opens after System Settings → Privacy & Security → Open Anyway. deno is Apple Silicon only.
+
 ## Phase 1: playback spike
 
 Proves: yt-dlp resolves an audio URL -> AVPlayer plays it natively (no WebView).
