@@ -47,10 +47,8 @@ private struct MenuItems: View {
             .keyboardShortcut("1")
         Button("Explore") { model.sidebarSelection = .explore }
             .keyboardShortcut("2")
-        Button("Radio") { model.sidebarSelection = .radio }
-            .keyboardShortcut("3")
         Button("Liked music") { model.sidebarSelection = .liked }
-            .keyboardShortcut("4")
+            .keyboardShortcut("3")
         Button("Search") { model.isNowPlayingOpen = false; model.searchRequest += 1 }
             .keyboardShortcut("f")
         Button("Back") { model.goBack() }
