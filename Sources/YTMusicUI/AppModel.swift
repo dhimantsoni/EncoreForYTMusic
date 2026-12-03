@@ -17,6 +17,7 @@ public final class AppModel {
     public let ytmusic: YTMusic
     public let engine: PlayerEngine
     public let lyrics: LyricsStore
+    public let settings: AppSettings
     public var isSignedIn: Bool { ytmusic.isAuthenticated }
 
     /// The listener's playlists, for the sidebar (Liked Music has its own item).
@@ -40,7 +41,9 @@ public final class AppModel {
     }
 
     /// The page the window shows; set from the sidebar, or by cards that open a page.
-    var selection: SidebarItem? = .home
+    var selection: SidebarItem? = .home {
+        didSet { if let key = selection?.storageKey { settings.lastPageKey = key } }
+    }
     /// Pages opened from other pages, for the back button. The sidebar starts afresh.
     private(set) var history: [SidebarItem] = []
 
@@ -76,7 +79,7 @@ public final class AppModel {
 
     func addRecentSearch(_ query: String) {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard q.count > 1 else { return }
+        guard settings.keepsRecentSearches, q.count > 1 else { return }
         recentSearches = Array(([q] + recentSearches.filter { $0.caseInsensitiveCompare(q) != .orderedSame }).prefix(10))
         UserDefaults.standard.set(recentSearches, forKey: "recentSearches")
     }
@@ -99,18 +102,50 @@ public final class AppModel {
         let headers = Self.supportFolder.appendingPathComponent("headers.txt")
         let auth = (try? String(contentsOf: headers, encoding: .utf8)).flatMap { try? BrowserAuth(rawHeaders: $0) }
         ytmusic = YTMusic(auth: auth)
-        let resolver: any StreamResolver = auth.flatMap {
-            try? YTDLPResolver(auth: $0, cookiesFile: Self.supportFolder.appendingPathComponent("cookies.txt"))
-        } ?? (try? YTDLPResolver()) ?? MissingToolResolver()
-        engine = PlayerEngine(streams: StreamCache(resolver: resolver), ytmusic: ytmusic)
+        let makeResolver: (Bool) -> any StreamResolver = { high in
+            guard var resolver = auth.flatMap({
+                try? YTDLPResolver(auth: $0, cookiesFile: Self.supportFolder.appendingPathComponent("cookies.txt"))
+            }) ?? (try? YTDLPResolver()) else { return MissingToolResolver() }
+            if !high { resolver.format = "140/bestaudio[ext=m4a]/bestaudio" }
+            return resolver
+        }
+        engine = PlayerEngine(streams: StreamCache(resolver: makeResolver(true)), ytmusic: ytmusic)
         lyrics = LyricsStore(ytmusic: ytmusic)
+        settings = AppSettings(engine: engine, makeResolver: makeResolver)
+        if settings.startsOnLastPage, let key = settings.lastPageKey, let item = SidebarItem(storageKey: key) {
+            selection = item
+        }
     }
+
+    /// Reopens a saved playlist page once the sidebar's playlists are known.
+    private func restorePlaylistPage() {
+        guard settings.startsOnLastPage, selection == .home,
+              let id = settings.lastPageKey?.split(separator: ":", maxSplits: 1).last.map(String.init),
+              settings.lastPageKey?.hasPrefix("playlist:") == true,
+              let playlist = playlists.first(where: { $0.playlistId == id }) else { return }
+        selection = .playlist(playlist)
+    }
+
+    // MARK: Account
+
+    /// Removes the saved sign-in (headers.txt, cookies.txt). Takes effect when Encore reopens.
+    func signOut() throws {
+        for name in ["headers.txt", "cookies.txt"] {
+            let url = Self.supportFolder.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        }
+        signedOutPendingRestart = true
+    }
+
+    /// Set after signing out; the window says to reopen Encore.
+    var signedOutPendingRestart = false
 
     /// Loads what the sidebar needs. Safe to call again to refresh.
     public func load() async {
         guard isSignedIn, let all = try? await ytmusic.libraryPlaylists() else { return }
         // "LM" is Liked Music and "SE" is Episodes for Later; both have their own places.
         playlists = all.filter { !["LM", "SE"].contains($0.playlistId) }
+        restorePlaylistPage()
     }
 
     #if DEBUG

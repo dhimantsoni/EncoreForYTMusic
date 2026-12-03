@@ -180,9 +180,9 @@ struct SearchPage: View {
     // MARK: One category
 
     @ViewBuilder private var categoryResults: some View {
-        let tracks = results.compactMap { item -> Track? in
+        let tracks = model.settings.visible(results.compactMap { item -> Track? in
             switch item { case .song(let t), .video(let t), .episode(let t): t; default: nil }
-        }
+        })
         if filter == .songs || filter == .videos {
             VStack(spacing: 0) {
                 TrackListHeader()
@@ -315,7 +315,7 @@ private struct TopResultCard: View {
             Button {
                 Task {
                     guard let list = try? await model.ytmusic.playlist(p.playlistId, limit: 100) else { return }
-                    model.engine.play(list.tracks, source: list.title)
+                    model.engine.play(model.settings.visible(list.tracks), source: list.title)
                 }
             } label: { Label("Play", systemImage: "play.fill") }
             .buttonStyle(TopResultButtonStyle(filled: true))
@@ -323,7 +323,7 @@ private struct TopResultCard: View {
             Button {
                 Task {
                     guard let album = try? await model.ytmusic.album(a.browseId) else { return }
-                    model.engine.play(album.tracks, source: album.title)
+                    model.engine.play(model.settings.visible(album.tracks), source: album.title)
                 }
             } label: { Label("Play", systemImage: "play.fill") }
             .buttonStyle(TopResultButtonStyle(filled: true))

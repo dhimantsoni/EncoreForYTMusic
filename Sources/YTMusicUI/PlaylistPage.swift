@@ -20,6 +20,8 @@ struct PlaylistPage: View {
 
     @State private var playlist: Playlist?
     @State private var tracks: [Track] = []
+    /// The loaded songs, less explicit ones when Settings hides them.
+    private var shown: [Track] { model.settings.visible(tracks) }
     @State private var failed = false
     @State private var tint: NSColor?
     @State private var selection: String?
@@ -47,7 +49,7 @@ struct PlaylistPage: View {
                         .padding(.bottom, 26)
                     TrackListHeader()
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(tracks.enumerated()), id: \.offset) { index, track in
+                        ForEach(Array(shown.enumerated()), id: \.offset) { index, track in
                             TrackRow(engine: model.engine, track: track, number: index + 1,
                                      isStriped: index.isMultiple(of: 2), accent: accent,
                                      isSelected: selection == "\(index)") {
@@ -96,17 +98,17 @@ struct PlaylistPage: View {
     }
 
     private func play(from index: Int) {
-        guard tracks.indices.contains(index) else { return }
-        model.play(tracks, startAt: index, from: playlist?.title ?? title)
+        guard shown.indices.contains(index) else { return }
+        model.play(shown, startAt: index, from: playlist?.title ?? title)
     }
 
     private func shuffle() {
-        guard !tracks.isEmpty else { return }
-        model.play(tracks.shuffled(), startAt: 0, from: playlist?.title ?? title)
+        guard !shown.isEmpty else { return }
+        model.play(shown.shuffled(), startAt: 0, from: playlist?.title ?? title)
     }
 
     private func startRadio() {
-        guard let first = tracks.first else { return }
+        guard let first = shown.first else { return }
         Task { try? await model.engine.playRadio(for: first) }
     }
 

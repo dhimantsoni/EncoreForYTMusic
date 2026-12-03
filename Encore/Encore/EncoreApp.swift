@@ -18,5 +18,9 @@ struct EncoreApp: App {
         }
         .defaultSize(width: 1180, height: 760)
         .commands { AppCommands(model: model) }
+
+        Settings {
+            SettingsView(model: model)
+        }
     }
 }
