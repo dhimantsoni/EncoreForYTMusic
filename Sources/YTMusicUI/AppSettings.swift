@@ -103,6 +103,9 @@ public final class AppSettings {
         if !highQuality { applyQuality() }
     }
 
+    /// Rebuilds the stream resolver, after the quality or the sign-in changed.
+    func refreshResolver() { applyQuality() }
+
     private func applyQuality() {
         let resolver = makeResolver(highQuality)
         let streams = engine.streams

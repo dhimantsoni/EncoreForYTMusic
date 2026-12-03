@@ -153,9 +153,7 @@ private struct AccountSettings: View {
     private enum Status: Equatable { case checking, working, failed, signedOut }
     @State private var account: AccountInfo?
     @State private var status = Status.checking
-    @State private var showsSignInSteps = false
     @State private var confirmsSignOut = false
-    @State private var signOutError: String?
 
     var body: some View {
         Form {
@@ -172,15 +170,12 @@ private struct AccountSettings: View {
                 }
             }
             Section {
-                HStack {
-                    SettingLabel(status == .signedOut ? "Sign in" : "Sign in again",
-                                 "Sign-ins expire every few weeks. Shows the Terminal steps.")
-                    Spacer()
-                    Button(status == .signedOut ? "Sign in…" : "Sign in again…") { showsSignInSteps = true }
-                }
-                if status != .signedOut {
+                if status == .signedOut {
+                    SafariSignInFlow(model: model)
+                } else {
+                    if model.signIn.status == .saved { SafariSignInFlow(model: model) } // move to Safari's sign-in
                     HStack {
-                        SettingLabel("Sign out", "Deletes the saved sign-in from this Mac.")
+                        SettingLabel("Sign out", "Encore stops using your sign-in. Safari stays signed in.")
                         Spacer()
                         Button("Sign out", role: .destructive) { confirmsSignOut = true }
                     }
@@ -189,25 +184,22 @@ private struct AccountSettings: View {
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
-        .task { await check() }
-        .sheet(isPresented: $showsSignInSteps) { SignInSteps() }
-        .confirmationDialog("Sign out of YouTube Music on this Mac?", isPresented: $confirmsSignOut) {
-            Button("Sign out", role: .destructive) { signOut() }
+        .task(id: model.signInChanges) { await check() }
+        .confirmationDialog("Sign out of YouTube Music in Encore?", isPresented: $confirmsSignOut) {
+            Button("Sign out", role: .destructive) { model.signOut() }
         } message: {
-            Text("Encore forgets the saved sign-in. Reopen Encore to finish; sign in again from Terminal.")
-        }
-        .alert("Couldn't sign out", isPresented: Binding(get: { signOutError != nil }, set: { if !$0 { signOutError = nil } })) {
-        } message: {
-            Text(signOutError ?? "")
+            Text("Your library and playlists leave Encore until you sign in again. Safari stays signed in.")
         }
     }
 
     private var subtitle: String {
         switch status {
         case .checking: "Checking the sign-in…"
-        case .working: [account?.handle, "Signed in"].compactMap { $0 }.joined(separator: " · ")
-        case .failed: "The sign-in has expired or can't be reached."
-        case .signedOut: model.signedOutPendingRestart ? "Reopen Encore to finish signing out." : "Sign in to see your library."
+        case .working:
+            [account?.handle, model.signIn.status == .safari ? "Signed in with Safari" : "Signed in"]
+                .compactMap { $0 }.joined(separator: " · ")
+        case .failed: "The sign-in has expired or YouTube can't be reached."
+        case .signedOut: "Sign in to see your library."
         }
     }
 
@@ -238,22 +230,13 @@ private struct AccountSettings: View {
 
     /// Asks YouTube who's signed in, which is also the check that the sign-in still works.
     private func check() async {
-        guard model.isSignedIn, !model.signedOutPendingRestart else { status = .signedOut; return }
+        guard model.isSignedIn else { account = nil; status = .signedOut; return }
+        status = .checking
         do {
             account = try await model.ytmusic.accountInfo()
             status = .working
         } catch {
             status = .failed
-        }
-    }
-
-    private func signOut() {
-        do {
-            try model.signOut()
-            account = nil
-            status = .signedOut
-        } catch {
-            signOutError = error.localizedDescription
         }
     }
 }
@@ -270,48 +253,6 @@ private struct StatusBadge: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
         .background(Capsule().fill(color.opacity(0.15)))
-    }
-}
-
-/// How to sign in: copy a request's headers from the browser, then save them from Terminal.
-private struct SignInSteps: View {
-    @Environment(\.dismiss) private var dismiss
-    private let command = "cd ~/Developer/YTMusicClient && swift run ytm-cli login"
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Sign in to YouTube Music").font(.system(size: 15, weight: .semibold))
-            step(1, "In your browser, open music.youtube.com while signed in.")
-            step(2, "Open the developer tools, then Network. Click any “browse” request and copy its request headers.")
-            step(3, "In Terminal, run this. It reads the headers from the clipboard and saves the sign-in on this Mac:")
-            HStack {
-                Text(command)
-                    .font(.system(size: 12, design: .monospaced))
-                    .textSelection(.enabled)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary))
-                Button("Copy") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(command, forType: .string)
-                }
-            }
-            .padding(.leading, 22)
-            step(4, "Quit and reopen Encore.")
-            HStack {
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(20)
-        .frame(width: 480)
-    }
-
-    private func step(_ number: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(number).").monospacedDigit().foregroundStyle(.secondary)
-            Text(text).fixedSize(horizontal: false, vertical: true)
-        }
     }
 }
 

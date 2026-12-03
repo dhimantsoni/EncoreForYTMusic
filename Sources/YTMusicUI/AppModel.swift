@@ -18,7 +18,11 @@ public final class AppModel {
     public let engine: PlayerEngine
     public let lyrics: LyricsStore
     public let settings: AppSettings
-    public var isSignedIn: Bool { ytmusic.isAuthenticated }
+    /// Where the sign-in comes from (Safari, or one saved by ytm-cli).
+    let signIn: SignInStore
+    /// Bumped when the sign-in changes, so views asking `isSignedIn` update.
+    private(set) var signInChanges = 0
+    public var isSignedIn: Bool { _ = signInChanges; return ytmusic.isAuthenticated }
 
     /// The listener's playlists, for the sidebar (Liked Music has its own item).
     public private(set) var playlists: [PlaylistSummary] = []
@@ -99,13 +103,17 @@ public final class AppModel {
         .appendingPathComponent("Library/Application Support/Encore")
 
     public init() {
-        let headers = Self.supportFolder.appendingPathComponent("headers.txt")
-        let auth = (try? String(contentsOf: headers, encoding: .utf8)).flatMap { try? BrowserAuth(rawHeaders: $0) }
-        ytmusic = YTMusic(auth: auth)
+        let store = SignInStore(folder: Self.supportFolder)
+        signIn = store
+        ytmusic = YTMusic(authProvider: { store.auth() })
         let makeResolver: (Bool) -> any StreamResolver = { high in
-            guard var resolver = auth.flatMap({
-                try? YTDLPResolver(auth: $0, cookiesFile: Self.supportFolder.appendingPathComponent("cookies.txt"))
-            }) ?? (try? YTDLPResolver()) else { return MissingToolResolver() }
+            let status = store.status
+            let saved = status == .saved ? store.auth().flatMap { auth in
+                store.savedCookiesFile.flatMap { try? YTDLPResolver(auth: auth, cookiesFile: $0) }
+            } : nil
+            guard var resolver = saved ?? (try? YTDLPResolver()) else { return MissingToolResolver() }
+            // Safari's own cookies, read by yt-dlp each time, so they're never stale.
+            if status == .safari { resolver.extraArguments = ["--cookies-from-browser", "safari"] }
             if !high { resolver.format = "140/bestaudio[ext=m4a]/bestaudio" }
             return resolver
         }
@@ -128,17 +136,28 @@ public final class AppModel {
 
     // MARK: Account
 
-    /// Removes the saved sign-in (headers.txt, cookies.txt). Takes effect when Encore reopens.
-    func signOut() throws {
-        for name in ["headers.txt", "cookies.txt"] {
-            let url = Self.supportFolder.appendingPathComponent(name)
-            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
-        }
-        signedOutPendingRestart = true
+    /// Stops using the sign-in now (Safari itself stays signed in) and deletes any saved one.
+    func signOut() {
+        signIn.signOut()
+        signInChanged()
     }
 
-    /// Set after signing out; the window says to reopen Encore.
-    var signedOutPendingRestart = false
+    /// Starts using Safari's sign-in. Returns whether Safari is signed in to YouTube.
+    @discardableResult
+    func useSafariSignIn() -> Bool {
+        signIn.signIn()
+        let ok = signIn.status == .safari
+        if ok { signInChanged() }
+        return ok
+    }
+
+    /// Picks up a new sign-in (or none): new yt-dlp cookies, fresh sidebar and pages.
+    private func signInChanged() {
+        signInChanges += 1
+        settings.refreshResolver()
+        playlists = []
+        Task { await load() }
+    }
 
     /// Loads what the sidebar needs. Safe to call again to refresh.
     public func load() async {

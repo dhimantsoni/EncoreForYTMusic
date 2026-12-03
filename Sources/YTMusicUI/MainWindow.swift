@@ -107,6 +107,14 @@ public struct MainWindow: View {
     }
 
     @ViewBuilder private var page: some View {
+        if !model.isSignedIn, model.selection?.needsSignIn == true {
+            SignedOutPage(model: model, title: model.selection?.title ?? "")
+        } else {
+            signedInPage
+        }
+    }
+
+    @ViewBuilder private var signedInPage: some View {
         switch model.selection {
         case .home:
             FeedPage(model: model, title: "Home") { try await model.ytmusic.home(params: $0) }
@@ -223,6 +231,39 @@ extension SidebarItem {
     }
 }
 
+extension SidebarItem {
+    /// Library pages and playlists are the listener's own; Home, Explore, albums and artists aren't.
+    var needsSignIn: Bool {
+        switch self {
+        case .home, .explore, .album, .artist: false
+        default: true
+        }
+    }
+}
+
+/// A library page while signed out: what's here, and Sign in with Safari.
+private struct SignedOutPage: View {
+    let model: AppModel
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "person.crop.circle")
+                .font(.system(size: 30))
+                .foregroundStyle(.secondary)
+            Text("Sign in to see \(title == "Liked music" ? "your liked music" : "your library")")
+                .font(.system(size: 18, weight: .semibold))
+            Text("Your library, liked songs and playlists. Home and Explore work without signing in.")
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
+            SafariSignInFlow(model: model, isProminent: true)
+                .padding(.top, 8)
+        }
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 private struct Sidebar: View {
     let model: AppModel
     @Binding var selection: SidebarItem?
@@ -249,6 +290,16 @@ private struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom) {
+            if !model.isSignedIn {
+                Button { selection = .recentlyAdded } label: {
+                    Label("Sign in", systemImage: "person.crop.circle")
+                        .frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .padding(12)
+            }
+        }
     }
 
     private func row(_ item: SidebarItem) -> some View {
