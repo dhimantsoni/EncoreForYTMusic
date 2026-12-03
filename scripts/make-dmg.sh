@@ -10,6 +10,7 @@
 #
 #   scripts/make-dmg.sh                      # from the YTMusicClient folder
 #   YTDLP_VERSION=2026.12.01 scripts/make-dmg.sh
+#   RELEASE=0.0.1-alpha scripts/make-dmg.sh     # names it Encore-0.0.1-alpha.dmg
 #
 # The tools come from their official GitHub releases and must match the checksums
 # those releases publish. Downloads are kept in Encore/build/vendor for next time.
@@ -70,6 +71,16 @@ install -m 755 "$VENDOR/deno-$DENO_VERSION/deno" "$HELPERS/deno"
 echo "$YTDLP_VERSION" > "$APP/Contents/Resources/yt-dlp.version"
 echo "$DENO_VERSION" > "$APP/Contents/Resources/deno.version"
 
+# Their licenses travel with them (deno's MIT license requires it).
+LICENSES="$APP/Contents/Resources/Licenses"
+mkdir -p "$LICENSES"
+fetch "$VENDOR/deno-$DENO_VERSION.LICENSE.md" "https://raw.githubusercontent.com/denoland/deno/v$DENO_VERSION/LICENSE.md"
+fetch "$VENDOR/yt-dlp-$YTDLP_VERSION.LICENSE" "https://raw.githubusercontent.com/yt-dlp/yt-dlp/$YTDLP_VERSION/LICENSE"
+fetch "$VENDOR/yt-dlp-$YTDLP_VERSION.THIRD_PARTY" "https://raw.githubusercontent.com/yt-dlp/yt-dlp/$YTDLP_VERSION/THIRD_PARTY_LICENSES.txt"
+cp "$VENDOR/deno-$DENO_VERSION.LICENSE.md" "$LICENSES/deno LICENSE.md"
+cp "$VENDOR/yt-dlp-$YTDLP_VERSION.LICENSE" "$LICENSES/yt-dlp LICENSE.txt"
+cp "$VENDOR/yt-dlp-$YTDLP_VERSION.THIRD_PARTY" "$LICENSES/yt-dlp THIRD_PARTY_LICENSES.txt"
+
 echo "› Signing"
 # The certificate Xcode signed the app with (read fully: an early exit would break the pipe).
 SIGNATURE=$(codesign -dvv "$APP" 2>&1)
@@ -81,9 +92,9 @@ echo "  signed by $IDENTITY"
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist")
 BUILD_NUMBER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist")
-DMG="$BUILD/Encore-$VERSION-$BUILD_NUMBER.dmg"
+DMG="$BUILD/Encore-${RELEASE:-$VERSION-$BUILD_NUMBER}.dmg"
 
 echo "› Disk image"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -quiet -volname "Encore $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+hdiutil create -quiet -volname "Encore ${RELEASE:-$VERSION}" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 echo "✓ $DMG ($(du -h "$DMG" | cut -f1 | xargs))"

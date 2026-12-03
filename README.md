@@ -16,10 +16,10 @@ YTMusicKit and PlayerKit are pulled in as Swift packages from GitHub by version 
 scripts/make-dmg.sh
 ```
 
-Builds `Encore/build/Encore-<version>-<build>.dmg`: a Release build with yt-dlp and deno inside
+Builds `Encore/build/Encore-<version>-<build>.dmg` (or `Encore-<RELEASE>.dmg` with `RELEASE=0.0.1-alpha`): a Release build with yt-dlp and deno inside
 (`Encore.app/Contents/Helpers`), so the Mac it's installed on needs neither. The tools come from
 their official GitHub releases, pinned in the script (override with `YTDLP_VERSION=` /
-`DENO_VERSION=`), and must match the checksums those releases publish. Everything is signed with
+`DENO_VERSION=`), and must match the checksums those releases publish; their licenses go in `Contents/Resources/Licenses`. Everything is signed with
 the certificate Xcode signs Encore with. Settings → Storage → Check for updates installs newer
 yt-dlp releases to `~/Library/Application Support/Encore/bin`, which Encore then prefers.
 
