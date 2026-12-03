@@ -49,11 +49,34 @@ public final class AppSettings {
     /// How much ⌘↑ and ⌘↓ change the volume (0.05, 0.1 or 0.2).
     public var volumeStep: Double { didSet { defaults.set(volumeStep, forKey: Key.volumeStep) } }
 
+    // MARK: Crossfade
+
+    public var crossfades: Bool { didSet { saveCrossfade() } }
+    /// 1–12 seconds.
+    public var crossfadeSeconds: Double { didSet { saveCrossfade() } }
+    public var keepsAlbumsGapless: Bool { didSet { saveCrossfade() } }
+    public var crossfadesOnSkip: Bool { didSet { saveCrossfade() } }
+
+    private func saveCrossfade() {
+        defaults.set(crossfades, forKey: Key.crossfades)
+        defaults.set(crossfadeSeconds, forKey: Key.crossfadeSeconds)
+        defaults.set(keepsAlbumsGapless, forKey: Key.keepsAlbumsGapless)
+        defaults.set(crossfadesOnSkip, forKey: Key.crossfadesOnSkip)
+        applyCrossfade()
+    }
+
+    private func applyCrossfade() {
+        engine.crossfade = Crossfade(isOn: crossfades, seconds: crossfadeSeconds,
+                                     keepsAlbumsGapless: keepsAlbumsGapless, onSkip: crossfadesOnSkip)
+    }
+
     enum Key {
         static let startsOnLastPage = "startsOnLastPage", lastPage = "lastPage"
         static let showsExplicit = "showsExplicit", keepsRecentSearches = "keepsRecentSearches"
         static let highQuality = "highQuality", autoplay = "autoplay", prefersSongs = "prefersSongs"
         static let volumeStep = "volumeStep"
+        static let crossfades = "crossfades", crossfadeSeconds = "crossfadeSeconds"
+        static let keepsAlbumsGapless = "keepsAlbumsGapless", crossfadesOnSkip = "crossfadesOnSkip"
     }
 
     init(engine: PlayerEngine, makeResolver: @escaping (_ high: Bool) -> any StreamResolver) {
@@ -62,6 +85,7 @@ public final class AppSettings {
         defaults.register(defaults: [
             Key.startsOnLastPage: false, Key.showsExplicit: true, Key.keepsRecentSearches: true,
             Key.highQuality: true, Key.autoplay: true, Key.prefersSongs: false, Key.volumeStep: 0.1,
+            Key.crossfades: false, Key.crossfadeSeconds: 6.0, Key.keepsAlbumsGapless: true, Key.crossfadesOnSkip: false,
         ])
         startsOnLastPage = defaults.bool(forKey: Key.startsOnLastPage)
         showsExplicit = defaults.bool(forKey: Key.showsExplicit)
@@ -69,6 +93,11 @@ public final class AppSettings {
         highQuality = defaults.bool(forKey: Key.highQuality)
         prefersSongs = defaults.bool(forKey: Key.prefersSongs)
         volumeStep = defaults.double(forKey: Key.volumeStep)
+        crossfades = defaults.bool(forKey: Key.crossfades)
+        crossfadeSeconds = defaults.double(forKey: Key.crossfadeSeconds)
+        keepsAlbumsGapless = defaults.bool(forKey: Key.keepsAlbumsGapless)
+        crossfadesOnSkip = defaults.bool(forKey: Key.crossfadesOnSkip)
+        applyCrossfade()
         engine.autoplay = defaults.bool(forKey: Key.autoplay)
         engine.prefersSongs = prefersSongs
         if !highQuality { applyQuality() }

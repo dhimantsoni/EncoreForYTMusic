@@ -191,6 +191,16 @@ public final class AppModel {
                     }
                 }
             }
+            if env["YTM_FADE"] != nil { // jumps near the end of the first song and logs the crossfade
+                while engine.state != .playing { try? await Task.sleep(for: .milliseconds(200)) }
+                if let d = engine.duration { engine.seek(to: d - 9) }
+                for _ in 0..<16 {
+                    try? await Task.sleep(for: .seconds(1))
+                    print(String(format: "t=%.1f song=%@ state=%@ volume=%.2f",
+                                 engine.currentTime, engine.currentTrack?.videoId ?? "-", "\(engine.state)", engine.avPlayer.volume))
+                    fflush(stdout)
+                }
+            }
             if env["YTM_EXPAND"] != nil {
                 try? await Task.sleep(for: .seconds(2))
                 isNowPlayingOpen = true

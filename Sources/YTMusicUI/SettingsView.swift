@@ -108,6 +108,37 @@ private struct PlaybackSettings: View {
                     Text("20%").tag(0.2)
                 }
             }
+            Section("Crossfade") {
+                Toggle(isOn: $settings.crossfades) {
+                    SettingLabel("Crossfade songs", "The next song fades in while the current one fades out.")
+                }
+                Group {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Length")
+                            Spacer()
+                            Text(settings.crossfadeSeconds == 1 ? "1 second" : "\(Int(settings.crossfadeSeconds)) seconds")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(value: $settings.crossfadeSeconds, in: 1...12, step: 1) {
+                            EmptyView()
+                        } minimumValueLabel: {
+                            Text("1 s").font(.system(size: 11)).foregroundStyle(.secondary)
+                        } maximumValueLabel: {
+                            Text("12 s").font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                    }
+                    Toggle(isOn: $settings.keepsAlbumsGapless) {
+                        SettingLabel("Keep albums gapless",
+                                     "No crossfade between songs that follow on in the same album, so live albums and DJ mixes stay seamless.")
+                    }
+                    Toggle(isOn: $settings.crossfadesOnSkip) {
+                        SettingLabel("Crossfade when skipping", "Next and Previous fade quickly (1 s) instead of cutting.")
+                    }
+                }
+                .disabled(!settings.crossfades)
+            }
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
