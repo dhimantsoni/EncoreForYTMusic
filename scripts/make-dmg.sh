@@ -12,6 +12,15 @@
 #   YTDLP_VERSION=2026.12.01 scripts/make-dmg.sh
 #   RELEASE=0.0.1-alpha scripts/make-dmg.sh     # names it Encore-0.0.1-alpha.dmg
 #
+# With RELEASE set it also signs the DMG for Sparkle (with the EdDSA key in this Mac's
+# Keychain, account "encore") and adds it to appcast.xml, linked to the GitHub release
+# of the same tag. Release notes come from NOTES (default notes/<RELEASE>.md, Markdown).
+# Every release needs a higher build number (CURRENT_PROJECT_VERSION) than the last:
+# that's what Sparkle compares. To try an update locally:
+#
+#   CURRENT_PROJECT_VERSION=3 RELEASE=test-3 APPCAST=/tmp/feed/appcast.xml \
+#       DOWNLOAD_URL=http://localhost:8765/ scripts/make-dmg.sh
+#
 # The tools come from their official GitHub releases and must match the checksums
 # those releases publish. Downloads are kept in Encore/build/vendor for next time.
 set -euo pipefail
@@ -55,8 +64,11 @@ rm -rf "$VENDOR/deno-$DENO_VERSION" && unzip -q -o "$VENDOR/deno-$DENO_VERSION.z
 
 echo "› Release build"
 rm -rf "$ARCHIVE"
+OVERRIDES=()
+[ -n "${MARKETING_VERSION:-}" ] && OVERRIDES+=("MARKETING_VERSION=$MARKETING_VERSION")
+[ -n "${CURRENT_PROJECT_VERSION:-}" ] && OVERRIDES+=("CURRENT_PROJECT_VERSION=$CURRENT_PROJECT_VERSION")
 xcodebuild -project Encore/Encore.xcodeproj -scheme Encore -configuration Release \
-    -archivePath "$ARCHIVE" -quiet archive
+    -derivedDataPath "$BUILD" -archivePath "$ARCHIVE" -quiet archive ${OVERRIDES[@]+"${OVERRIDES[@]}"}
 
 rm -rf "$STAGE" && mkdir -p "$STAGE"
 APP="$STAGE/Encore.app"
@@ -81,6 +93,9 @@ cp "$VENDOR/deno-$DENO_VERSION.LICENSE.md" "$LICENSES/deno LICENSE.md"
 cp "$VENDOR/yt-dlp-$YTDLP_VERSION.LICENSE" "$LICENSES/yt-dlp LICENSE.txt"
 cp "$VENDOR/yt-dlp-$YTDLP_VERSION.THIRD_PARTY" "$LICENSES/yt-dlp THIRD_PARTY_LICENSES.txt"
 
+# The release's name, for Settings → General → Version.
+[ -n "${RELEASE:-}" ] && plutil -replace EncoreRelease -string "$RELEASE" "$APP/Contents/Info.plist"
+
 echo "› Signing"
 # The certificate Xcode signed the app with (read fully: an early exit would break the pipe).
 SIGNATURE=$(codesign -dvv "$APP" 2>&1)
@@ -98,3 +113,15 @@ echo "› Disk image"
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -quiet -volname "Encore ${RELEASE:-$VERSION}" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
 echo "✓ $DMG ($(du -h "$DMG" | cut -f1 | xargs))"
+
+[ -n "${RELEASE:-}" ] || exit 0
+echo "› Appcast"
+SIGN_UPDATE="$BUILD/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update"
+# Prints: sparkle:edSignature="…" length="…"
+ENCLOSURE=$("$SIGN_UPDATE" --account encore "$DMG")
+NOTES="${NOTES:-notes/$RELEASE.md}"
+python3 -I scripts/appcast.py "${APPCAST:-appcast.xml}" \
+    --build "$BUILD_NUMBER" --release "$RELEASE" --minimum-system "$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$APP/Contents/Info.plist")" \
+    --url "${DOWNLOAD_URL:-https://github.com/dhimantsoni/YTMusicClient/releases/download/$RELEASE/}$(basename "$DMG")" \
+    --enclosure "$ENCLOSURE" --notes "$NOTES"
+echo "✓ ${APPCAST:-appcast.xml}: $RELEASE (build $BUILD_NUMBER). Publish the GitHub release first, then merge this."

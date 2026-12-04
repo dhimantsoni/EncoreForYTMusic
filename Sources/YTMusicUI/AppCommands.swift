@@ -19,9 +19,20 @@ public struct AppCommands: Commands {
 
     public var body: some Commands {
         SidebarCommands()
+        CommandGroup(after: .appInfo) { UpdateMenuItem(updater: model.updater) }
         CommandGroup(before: .sidebar) { MenuItems(model: model, menu: .view) }
         CommandMenu("Song") { MenuItems(model: model, menu: .song) }
         CommandMenu("Controls") { MenuItems(model: model, menu: .controls) }
+    }
+}
+
+/// Encore → Check for Updates…, greyed out while a check is running.
+private struct UpdateMenuItem: View {
+    let updater: AppUpdater
+
+    var body: some View {
+        Button("Check for Updates…") { updater.checkForUpdates() }
+            .disabled(!updater.canCheck)
     }
 }
 

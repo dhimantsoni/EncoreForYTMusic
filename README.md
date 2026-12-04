@@ -23,6 +23,23 @@ their official GitHub releases, pinned in the script (override with `YTDLP_VERSI
 the certificate Xcode signs Encore with. Settings → Storage → Check for updates installs newer
 yt-dlp releases to `~/Library/Application Support/Encore/bin`, which Encore then prefers.
 
+### Releasing an update
+
+Encore updates itself with [Sparkle](https://sparkle-project.org) from `appcast.xml` on main.
+For each release:
+
+1. Raise `CURRENT_PROJECT_VERSION` (Sparkle compares build numbers) and, if it changes,
+   `MARKETING_VERSION`, in a pull request.
+2. Write the release notes in `notes/<release>.md` (Markdown; Sparkle shows them).
+3. `RELEASE=0.0.2-alpha scripts/make-dmg.sh` builds the DMG, signs it with the EdDSA key in
+   this Mac's Keychain (account `encore`) and adds it to `appcast.xml`.
+4. Publish the GitHub release `0.0.2-alpha` with the DMG attached, then merge the
+   `appcast.xml` change: the feed must never point at a DMG that isn't there yet.
+
+Keep a backup of the private key (`generate_keys --account encore -x <file>`, in
+`Encore/build/SourcePackages/artifacts/sparkle/Sparkle/bin`) somewhere safe: without it,
+installed copies can't be updated.
+
 Not notarized (that needs a Developer ID from the paid Apple Developer Program), so on another
 Mac it opens after System Settings → Privacy & Security → Open Anyway. deno is Apple Silicon only.
 

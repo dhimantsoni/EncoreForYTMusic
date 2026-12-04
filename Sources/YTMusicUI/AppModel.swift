@@ -18,6 +18,8 @@ public final class AppModel {
     public let engine: PlayerEngine
     public let lyrics: LyricsStore
     public let settings: AppSettings
+    /// Encore's own updates (Sparkle).
+    public let updater = AppUpdater()
     /// Where the sign-in comes from (Safari, or one saved by ytm-cli).
     let signIn: SignInStore
     /// Bumped when the sign-in changes, so views asking `isSignedIn` update.

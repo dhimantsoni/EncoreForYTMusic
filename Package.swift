@@ -11,6 +11,8 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/dhimantsoni/YTMusicKit.git", from: "0.7.0"),
         .package(url: "https://github.com/dhimantsoni/PlayerKit.git", from: "0.4.0"),
+        // App updates (Encore → Check for Updates…), signed and installed in place.
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0"),
     ],
     targets: [
         // SwiftUI views for the app (phase 4), built one agreed piece at a time.
@@ -19,6 +21,7 @@ let package = Package(
             dependencies: [
                 .product(name: "YTMusicKit", package: "YTMusicKit"),
                 .product(name: "PlayerKit", package: "PlayerKit"),
+                .product(name: "Sparkle", package: "Sparkle"),
             ],
             path: "Sources/YTMusicUI"
         ),
