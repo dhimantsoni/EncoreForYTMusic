@@ -6,6 +6,29 @@
         <description>Encore's releases, newest first.</description>
         <language>en</language>
         <item>
+            <title>Encore 0.0.3-alpha</title>
+            <pubDate>Fri, 04 Dec 2026 22:59:04 +0530</pubDate>
+            <sparkle:version>3</sparkle:version>
+            <sparkle:shortVersionString>0.0.3-alpha</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[
+## What's new
+
+- **Like songs and manage your playlists.** A heart on every song, in the player and in the now-playing view. Add songs to playlists (or a new one), remove them, and drag them into a new order. Songs already in a playlist aren't added twice.
+- **Your library.** Add albums and other people's playlists to your library, and subscribe to artists from their page.
+- **Edit and delete your playlists.** The "…" menu on your own playlists has Edit details… (name, description, visibility) and Delete playlist….
+- **History.** Library → History (⌘Y) shows what you've played, by day, and you can remove songs from it.
+- **Select several songs.** ⌘-click, ⇧-click, ⌘A and the arrow keys select songs; Return plays. Add them to a playlist or the queue, or remove them, all at once.
+- **Dislike.** In a song's menu; a disliked song that's playing is skipped.
+
+## Fixes
+
+- The menu bar's Now Playing widget no longer gets stuck at 0:00.
+- Hour-long songs' times no longer wrap.
+            ]]></description>
+            <enclosure url="https://github.com/dhimantsoni/YTMusicClient/releases/download/0.0.3-alpha/Encore-0.0.3-alpha.dmg" type="application/x-apple-diskimage" sparkle:edSignature="KsCTkmzV5IQCPMdsTV7auhTALSzGLnsr6oqwIHOZKLea9L399gIyNiDyi8czHudK8pcxGdzDd2ozLv6Ws6XWAg==" length="82546702"/>
+        </item>
+        <item>
             <title>Encore 0.0.2-alpha</title>
             <pubDate>Fri, 04 Dec 2026 21:29:11 +0530</pubDate>
             <sparkle:version>2</sparkle:version>
