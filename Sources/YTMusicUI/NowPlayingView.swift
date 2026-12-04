@@ -19,14 +19,16 @@ import YTMusicKit
 public struct NowPlayingView: View {
     @Bindable var engine: PlayerEngine
     let lyrics: LyricsStore?
+    let edits: LibraryEdits?
     @Binding var isLyricsOpen: Bool
     @Binding var isQueueOpen: Bool
     var onClose: () -> Void
 
-    public init(engine: PlayerEngine, lyrics: LyricsStore?, isLyricsOpen: Binding<Bool>,
+    public init(engine: PlayerEngine, lyrics: LyricsStore?, edits: LibraryEdits? = nil, isLyricsOpen: Binding<Bool>,
                 isQueueOpen: Binding<Bool>, onClose: @escaping () -> Void) {
         self.engine = engine
         self.lyrics = lyrics
+        self.edits = edits
         _isLyricsOpen = isLyricsOpen
         _isQueueOpen = isQueueOpen
         self.onClose = onClose
@@ -45,7 +47,7 @@ public struct NowPlayingView: View {
             let art = min(max(min(columnWidth * 0.5, g.size.height * 0.46), 180), 520)
 
             HStack(spacing: 0) {
-                NowPlayingColumn(engine: engine, artworkSize: art)
+                NowPlayingColumn(engine: engine, artworkSize: art, edits: edits)
                     .frame(width: columnWidth)
                 if panelOpen {
                     panel
@@ -140,10 +142,10 @@ public struct NowPlayingView: View {
 struct NowPlayingColumn: View {
     @Bindable var engine: PlayerEngine
     let artworkSize: CGFloat
+    var edits: LibraryEdits?
 
     @State private var barHover = false
     @State private var dragFraction: Double?
-    @State private var starred = false
 
     private var playing: Bool { engine.isPlaying || engine.state == .loading }
 
@@ -196,8 +198,8 @@ struct NowPlayingColumn: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .layoutPriority(-1)
 
-            RoundGlassButton(symbol: starred ? "star.fill" : "star", help: starred ? "Unlike" : "Like") {
-                starred.toggle()
+            if let edits {
+                HeartButton(track: engine.currentTrack, edits: edits, size: 11, circled: true)
             }
             moreMenu
         }

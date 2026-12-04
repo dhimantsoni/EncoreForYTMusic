@@ -188,7 +188,7 @@ struct SearchPage: View {
                 TrackListHeader()
                 LazyVStack(spacing: 0) {
                     ForEach(Array(tracks.enumerated()), id: \.offset) { i, t in
-                        TrackRow(engine: model.engine, track: t, number: i + 1, isStriped: i.isMultiple(of: 2),
+                        TrackRow(model: model, track: t, number: i + 1, isStriped: i.isMultiple(of: 2),
                                  accent: .accentColor, isSelected: selectedRow == i) {
                             Task { try? await model.engine.playRadio(for: t) }
                         } onSelect: {
