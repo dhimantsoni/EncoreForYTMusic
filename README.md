@@ -87,3 +87,7 @@ swift run ytm-cli play <videoId> | play --playlist <id>   # n p t s r l q while 
 - [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds each song's audio, and
   [deno](https://deno.com) runs the JavaScript yt-dlp needs. Their licenses ship in
   `Encore.app/Contents/Resources/Licenses`.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Bundled tools keep their own licenses (see Credits).
