@@ -24,7 +24,7 @@ public struct SettingsView: View {
             GeneralSettings(model: model)
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag("general")
-            PlaybackSettings(settings: model.settings)
+            PlaybackSettings(settings: model.settings, lyrics: model.lyrics)
                 .tabItem { Label("Playback", systemImage: "play.circle") }
                 .tag("playback")
             AccountSettings(model: model)
@@ -99,6 +99,11 @@ private struct GeneralSettings: View {
 
 private struct PlaybackSettings: View {
     @Bindable var settings: AppSettings
+    let lyrics: LyricsStore
+
+    /// The Better Lyrics API key as typed; saved to the Keychain on Return or when Settings closes.
+    @State private var apiKey = ""
+    @State private var savedKey = ""
 
     var body: some View {
         Form {
@@ -152,9 +157,40 @@ private struct PlaybackSettings: View {
                 }
                 .disabled(!settings.crossfades)
             }
+            Section("Lyrics") {
+                Toggle(isOn: $settings.wordByWordLyrics) {
+                    SettingLabel("Word-by-word lyrics",
+                                 "Words light up as they're sung, from Better Lyrics. Sends each song's title, artist, album and length to Better Lyrics; when it doesn't have a song, YouTube Music's lyrics are used.")
+                }
+                if settings.wordByWordLyrics {
+                    LabeledContent {
+                        SecureField("Optional", text: $apiKey)
+                            .textFieldStyle(.roundedBorder)
+                            .labelsHidden()
+                            .frame(width: 200)
+                            .onSubmit(saveKey)
+                    } label: {
+                        SettingLabel("Better Lyrics API key",
+                                     "Not needed for most songs. With a key, songs Better Lyrics hasn't loaded before work too. Kept in your Keychain.")
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .fixedSize(horizontal: false, vertical: true)
+        .onAppear {
+            savedKey = BetterLyrics.apiKey ?? ""
+            apiKey = savedKey
+        }
+        .onDisappear(perform: saveKey)
+        .onChange(of: settings.wordByWordLyrics) { lyrics.reset() }
+    }
+
+    private func saveKey() {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard key != savedKey, BetterLyrics.setAPIKey(key) else { return }
+        savedKey = key
+        lyrics.reset()
     }
 }
 

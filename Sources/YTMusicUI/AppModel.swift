@@ -182,12 +182,20 @@ public final class AppModel {
     }
 
     /// YTM_SNAPSHOT=<dir> writes the window to PNGs a few times (for design review);
-    /// YTM_PLAY=liked plays the first liked song; YTM_EXPAND=1 opens the now-playing view;
+    /// YTM_PLAY=liked plays the first liked song (YTM_PLAY="song:<search>", the first song found); YTM_EXPAND=1 opens the now-playing view;
     /// YTM_PANEL=lyrics|queue presses the capsule's Lyrics or Playing next button.
     public func debugHooks() async {
         let env = ProcessInfo.processInfo.environment
-        if env["YTM_PLAY"] == "liked", let liked = try? await ytmusic.likedSongs(limit: 25) {
-            play(liked.tracks, startAt: 0, from: "Liked music")
+        var tracks: [Track]?
+        if env["YTM_PLAY"] == "liked" {
+            tracks = try? await ytmusic.likedSongs(limit: 25).tracks
+        } else if let query = env["YTM_PLAY"]?.split(separator: ":", maxSplits: 1), query.first == "song", query.count == 2 {
+            // YTM_PLAY="song:<search>" plays the first song found.
+            let found = try? await ytmusic.search(String(query[1]), filter: .songs).items
+            tracks = found?.compactMap { if case .song(let track) = $0 { track } else { nil } }.prefix(1).map { $0 }
+        }
+        if let tracks, !tracks.isEmpty {
+            play(tracks, startAt: 0, from: env["YTM_PLAY"] == "liked" ? "Liked music" : "Search")
             if let panel = env["YTM_PANEL"] { // lyrics | queue: what the capsule's buttons do
                 try? await Task.sleep(for: .seconds(2))
                 togglePanel(lyrics: panel == "lyrics")

@@ -49,6 +49,12 @@ public final class AppSettings {
     /// How much ⌘↑ and ⌘↓ change the volume (0.05, 0.1 or 0.2).
     public var volumeStep: Double { didSet { defaults.set(volumeStep, forKey: Key.volumeStep) } }
 
+    // MARK: Lyrics
+
+    /// Word-by-word lyrics from Better Lyrics (off by default: it sends the song's details
+    /// to Better Lyrics). LyricsStore reads it when it loads a song.
+    public var wordByWordLyrics: Bool { didSet { defaults.set(wordByWordLyrics, forKey: Key.wordByWordLyrics) } }
+
     // MARK: Crossfade
 
     public var crossfades: Bool { didSet { saveCrossfade() } }
@@ -77,6 +83,7 @@ public final class AppSettings {
         static let volumeStep = "volumeStep"
         static let crossfades = "crossfades", crossfadeSeconds = "crossfadeSeconds"
         static let keepsAlbumsGapless = "keepsAlbumsGapless", crossfadesOnSkip = "crossfadesOnSkip"
+        static let wordByWordLyrics = BetterLyrics.enabledKey
     }
 
     init(engine: PlayerEngine, makeResolver: @escaping (_ high: Bool) -> any StreamResolver) {
@@ -86,6 +93,7 @@ public final class AppSettings {
             Key.startsOnLastPage: false, Key.showsExplicit: true, Key.keepsRecentSearches: true,
             Key.highQuality: true, Key.autoplay: true, Key.prefersSongs: false, Key.volumeStep: 0.1,
             Key.crossfades: false, Key.crossfadeSeconds: 6.0, Key.keepsAlbumsGapless: true, Key.crossfadesOnSkip: false,
+            Key.wordByWordLyrics: false,
         ])
         startsOnLastPage = defaults.bool(forKey: Key.startsOnLastPage)
         showsExplicit = defaults.bool(forKey: Key.showsExplicit)
@@ -97,6 +105,7 @@ public final class AppSettings {
         crossfadeSeconds = defaults.double(forKey: Key.crossfadeSeconds)
         keepsAlbumsGapless = defaults.bool(forKey: Key.keepsAlbumsGapless)
         crossfadesOnSkip = defaults.bool(forKey: Key.crossfadesOnSkip)
+        wordByWordLyrics = defaults.bool(forKey: Key.wordByWordLyrics)
         applyCrossfade()
         engine.autoplay = defaults.bool(forKey: Key.autoplay)
         engine.prefersSongs = prefersSongs

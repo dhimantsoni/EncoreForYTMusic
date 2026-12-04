@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "YTMusicClient",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("15.0")],
     products: [
         // The app's views and model, used by the Xcode app project in Encore/.
         .library(name: "YTMusicUI", targets: ["YTMusicUI"]),
@@ -35,10 +35,10 @@ let package = Package(
             ],
             path: "Sources/CapsuleLab",
             // Record the macOS 27 SDK in the binary. Without this SwiftPM writes the
-            // deployment target (14.0) as the SDK version, and macOS then runs the app in
+            // deployment target (15.0) as the SDK version, and macOS then runs the app in
             // compatibility mode: no Liquid Glass.
             linkerSettings: [.unsafeFlags(["-Xlinker", "-platform_version", "-Xlinker", "macos",
-                                           "-Xlinker", "14.0", "-Xlinker", "27.0"])]
+                                           "-Xlinker", "15.0", "-Xlinker", "27.0"])]
         ),
         // Dev CLI: exercise YTMusicKit and PlayerKit against the live service.
         .executableTarget(
