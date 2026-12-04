@@ -6,6 +6,22 @@
         <description>Encore's releases, newest first.</description>
         <language>en</language>
         <item>
+            <title>Encore 0.0.2-alpha</title>
+            <pubDate>Fri, 04 Dec 2026 21:29:11 +0530</pubDate>
+            <sparkle:version>2</sparkle:version>
+            <sparkle:shortVersionString>0.0.2-alpha</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[
+## What's new
+
+- **Word-by-word lyrics.** Turn on Settings → Playback → Word-by-word lyrics and the line being sung lights up word by word, with background vocals under it, using lyrics from [Better Lyrics](https://betterlyrics.org). Songs it doesn't have keep YouTube Music's lyrics. It's off by default because it sends each song's title, artist, album and length to Better Lyrics.
+- **Encore updates itself.** Encore → Check for Updates…, plus a daily check you can turn off in Settings → General. Updates are signed and install in place.
+
+If you have 0.0.1-alpha, install this one by hand. Later versions will update automatically.
+            ]]></description>
+            <enclosure url="https://github.com/dhimantsoni/YTMusicClient/releases/download/0.0.2-alpha/Encore-0.0.2-alpha.dmg" type="application/x-apple-diskimage" sparkle:edSignature="yOpDzdPqphuulU0eXNhJSYFj/X+mN1WEgcIIrHB4aQA4O1f8b35MeRwCk8c52d6A7PG61MtWdjQ/fvT4fSRTCA==" length="82392250"/>
+        </item>
+        <item>
             <title>Encore 0.0.1-alpha</title>
             <pubDate>Fri, 04 Dec 2026 21:01:58 +0530</pubDate>
             <sparkle:version>1</sparkle:version>
