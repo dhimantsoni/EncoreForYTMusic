@@ -77,6 +77,22 @@ struct ArtistPage: View {
                         Button { radio(artist) } label: { Label("Radio", systemImage: "dot.radiowaves.left.and.right") }
                             .buttonStyle(BannerButtonStyle(filled: false))
                             .disabled(artist.mix == nil)
+                        if model.isSignedIn, let channelId = artist.channelId, let page = artist.isSubscribed {
+                            let subscribed = model.edits.isSubscribed(channelId, page: page)
+                            Button {
+                                model.edits.setSubscribed(channelId, !subscribed, name: artist.name)
+                            } label: {
+                                Label(subscribed ? "Subscribed" : "Subscribe", systemImage: subscribed ? "checkmark" : "plus")
+                                    .contentTransition(.symbolEffect(.replace))
+                            }
+                            .buttonStyle(BannerButtonStyle(filled: false))
+                            .help(subscribed ? "Unsubscribe" : "Subscribe to \(artist.name)")
+                            if let subscribers = artist.subscribers {
+                                Text(subscribers)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     .padding(.top, 10)
                 }

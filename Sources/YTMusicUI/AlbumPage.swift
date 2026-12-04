@@ -19,14 +19,19 @@ struct AlbumPage: View {
     @State private var album: Album?
     @State private var failed = false
     @State private var tint: NSColor?
-    @State private var selection: Int?
+    @State private var selection = TrackSelection()
     @Environment(\.colorScheme) private var colorScheme
 
     private var accent: Color {
         tint.map { ArtworkPalette.readable($0, dark: colorScheme == .dark) } ?? .accentColor
     }
 
+    private var shown: [Track] { album.map { model.settings.visible($0.tracks) } ?? [] }
+
     var body: some View {
+        let shown = shown
+        let order = shown.indices.map(String.init)
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let album {
@@ -35,20 +40,26 @@ struct AlbumPage: View {
                                      onOwner: album.artists.first?.id.map { id in { model.open(.artist(id)) } },
                                      details: [album.kind, album.year, album.secondSubtitle].compactMap { $0 }.joined(separator: " • "),
                                      description: album.description, accent: accent,
-                                     play: { play(from: 0) }, shuffle: shuffle, startRadio: startRadio)
+                                     play: { play(from: 0) }, shuffle: shuffle, startRadio: startRadio,
+                                     inLibrary: libraryState(album), onLibrary: { toggleLibrary(album) },
+                                     moreMenu: AnyView(moreMenu(album)))
                         .padding(.horizontal, 28)
                         .padding(.top, 24)
                         .padding(.bottom, 22)
 
                     LazyVStack(spacing: 0) {
-                        ForEach(Array(model.settings.visible(album.tracks).enumerated()), id: \.offset) { i, track in
+                        ForEach(Array(shown.enumerated()), id: \.offset) { i, track in
+                            let isSelected = selection.contains(order[i])
                             TrackRow(model: model, track: track, number: i + 1,
-                                     isStriped: i.isMultiple(of: 2), accent: accent, isSelected: selection == i,
-                                     albumArtists: album.artists.map(\.name)) {
+                                     isStriped: i.isMultiple(of: 2), accent: accent, isSelected: isSelected,
+                                     albumArtists: album.artists.map(\.name),
+                                     menuTracks: isSelected && selection.count > 1
+                                        ? selection.ordered(order).compactMap { Int($0).map { shown[$0] } } : nil) {
                                 play(from: i)
                             } onSelect: {
-                                selection = i
+                                selection.click(order[i], in: order)
                             }
+                            .id(order[i])
                         }
                     }
                     .padding(.horizontal, 16)
@@ -69,6 +80,16 @@ struct AlbumPage: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .modifier(TrackListKeys(isEnabled: !model.isNowPlayingOpen) { step, extending in
+            if let key = selection.move(by: step, extending: extending, in: order) {
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(key) }
+            }
+        } onReturn: {
+            if let key = selection.cursor ?? selection.ordered(order).first, let i = Int(key) { play(from: i) }
+        } onSelectAll: {
+            selection.selectAll(order)
+        })
+        }
         .defaultScrollAnchor(.top)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .background(alignment: .top) {
@@ -79,6 +100,25 @@ struct AlbumPage: View {
                 .animation(.easeOut(duration: 0.4), value: tint)
         }
         .task(id: browseId) { await load() }
+    }
+
+    /// Saved to your library by its audio playlist ("OLAK5uy_…"), when signed in.
+    private func libraryState(_ album: Album) -> Bool? {
+        guard model.isSignedIn, let id = album.playlistId, let page = album.inLibrary else { return nil }
+        return model.edits.isSaved(id, page: page)
+    }
+
+    private func toggleLibrary(_ album: Album) {
+        guard let id = album.playlistId, let saved = libraryState(album) else { return }
+        model.edits.setSaved(id, !saved, title: album.title)
+    }
+
+    @ViewBuilder private func moreMenu(_ album: Album) -> some View {
+        Button("Start radio", action: startRadio)
+        if let saved = libraryState(album) {
+            Button(saved ? "Remove from library" : "Add to library") { toggleLibrary(album) }
+        }
+        AddToPlaylistMenu(title: "Add all to playlist", tracks: shown, model: model)
     }
 
     /// Year and length in small grey lines (YouTube doesn't give the label or full date).

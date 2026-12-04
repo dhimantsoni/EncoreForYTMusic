@@ -10,8 +10,8 @@ import PlayerKit
 import SwiftUI
 import YTMusicKit
 
-/// A playlist (or Liked music) as a page (DESIGN.md → Playlist page, Track rows): a large
-/// header tinted from the cover, then the songs as striped rows.
+/// A playlist (or Liked music) as a page (DESIGN.md → Playlist page, Track rows, Library and
+/// playlist management): a large header tinted from the cover, then the songs as striped rows.
 struct PlaylistPage: View {
     let model: AppModel
     let title: String
@@ -20,77 +20,100 @@ struct PlaylistPage: View {
 
     @State private var playlist: Playlist?
     @State private var tracks: [Track] = []
-    /// The loaded songs, less explicit ones when Settings hides them (and, in Liked music,
-    /// songs unliked since).
-    private var shown: [Track] {
-        let visible = model.settings.visible(tracks)
-        return isLikedMusic ? visible.filter { !model.edits.wasUnliked($0) } : visible
-    }
-    private var isLikedMusic: Bool { playlist?.playlistId == "LM" }
-    /// Your own playlist: songs can be removed and dragged into a new order.
-    private var isEditable: Bool { playlist?.isEditable == true && model.isSignedIn }
     @State private var failed = false
     @State private var tint: NSColor?
-    @State private var selection: String?
+    @State private var selection = TrackSelection()
     /// The row a dragged song would land in front of ("" for the end).
     @State private var dropTarget: String?
+    @State private var confirmingDelete = false
     @Environment(\.colorScheme) private var colorScheme
 
     /// Songs loaded before the page shows; the rest follow in the background.
     private static let firstPage = 100
+
+    /// The loaded songs, less explicit ones when Settings hides them (and, in Liked music,
+    /// songs unliked since), each with its row key.
+    private var rows: [(key: String, track: Track)] {
+        var visible = model.settings.visible(tracks)
+        if isLikedMusic { visible = visible.filter { !model.edits.wasUnliked($0) } }
+        // Entries are told apart by their playlist entry id (a song can be in a playlist twice).
+        return visible.enumerated().map { (key: $1.setVideoId ?? "\($0)", track: $1) }
+    }
+    private var shown: [Track] { rows.map(\.track) }
+    private var isLikedMusic: Bool { playlist?.playlistId == "LM" }
+    /// Your own playlist: songs can be removed and dragged into a new order.
+    private var isEditable: Bool { playlist?.isEditable == true && model.isSignedIn }
 
     private var accent: Color {
         tint.map { ArtworkPalette.readable($0, dark: colorScheme == .dark) } ?? .accentColor
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if let playlist {
-                    CollectionHeader(thumbnails: playlist.thumbnails, title: playlist.title,
-                                     owner: playlist.authors.map(\.name).joined(separator: ", "),
-                                     onOwner: ownerAction(playlist),
-                                     details: [playlist.subtitle, playlist.secondSubtitle].compactMap { $0 }.joined(separator: " • "),
-                                     description: playlist.description, accent: accent,
-                                     play: { play(from: 0) }, shuffle: shuffle, startRadio: startRadio)
-                        .padding(.horizontal, 28)
-                        .padding(.top, 24)
-                        .padding(.bottom, 26)
-                    TrackListHeader()
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(shown.enumerated()), id: \.offset) { index, track in
-                            let key = entryKey(track, index)
-                            TrackRow(model: model, track: track, number: index + 1,
-                                     isStriped: index.isMultiple(of: 2), accent: accent,
-                                     isSelected: selection == key,
-                                     onRemove: isEditable ? { remove(track) } : nil) {
-                                play(from: index)
-                            } onSelect: {
-                                selection = key
-                            }
-                            .modifier(Reorderable(enabled: isEditable, entry: track.setVideoId, target: $dropTarget,
-                                                  accent: accent) { moved in
-                                move(moved, before: track.setVideoId)
-                            })
-                        }
-                        if isEditable {
-                            // Drop here to move a song to the end.
-                            Color.clear
-                                .frame(height: 24)
-                                .modifier(Reorderable(enabled: true, entry: "", target: $dropTarget, accent: accent,
-                                                      draggable: false) { moved in
-                                    move(moved, before: nil)
+        let rows = rows
+        let order = rows.map(\.key)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if let playlist {
+                        CollectionHeader(thumbnails: playlist.thumbnails, title: playlist.title,
+                                         owner: playlist.authors.map(\.name).joined(separator: ", "),
+                                         onOwner: ownerAction(playlist),
+                                         details: [playlist.subtitle, playlist.secondSubtitle].compactMap { $0 }.joined(separator: " • "),
+                                         description: playlist.description, accent: accent,
+                                         play: { play(from: 0) }, shuffle: shuffle, startRadio: startRadio,
+                                         inLibrary: libraryState(playlist), onLibrary: { toggleLibrary(playlist) },
+                                         moreMenu: AnyView(moreMenu(playlist)))
+                            .padding(.horizontal, 28)
+                            .padding(.top, 24)
+                            .padding(.bottom, 26)
+                        TrackListHeader()
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(rows.enumerated()), id: \.element.key) { index, row in
+                                let isSelected = selection.contains(row.key)
+                                TrackRow(model: model, track: row.track, number: index + 1,
+                                         isStriped: index.isMultiple(of: 2), accent: accent,
+                                         isSelected: isSelected,
+                                         menuTracks: isSelected && selection.count > 1 ? selectedTracks(rows) : nil,
+                                         removal: isEditable ? SongRemoval(place: .playlist) { remove($0) } : nil) {
+                                    play(from: index)
+                                } onSelect: {
+                                    selection.click(row.key, in: order)
+                                }
+                                .modifier(Reorderable(enabled: isEditable, entry: row.track.setVideoId, target: $dropTarget,
+                                                      accent: accent) { moved in
+                                    move(moved, before: row.track.setVideoId)
                                 })
+                            }
+                            if isEditable {
+                                // Drop here to move a song to the end.
+                                Color.clear
+                                    .frame(height: 24)
+                                    .modifier(Reorderable(enabled: true, entry: "", target: $dropTarget, accent: accent,
+                                                          draggable: false) { moved in
+                                        move(moved, before: nil)
+                                    })
+                            }
                         }
+                        .padding(.horizontal, 16)
+                    } else if failed {
+                        Text("Couldn't load this playlist.")
+                            .foregroundStyle(.secondary)
+                            .padding(28)
                     }
-                    .padding(.horizontal, 16)
-                } else if failed {
-                    Text("Couldn't load this playlist.")
-                        .foregroundStyle(.secondary)
-                        .padding(28)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(TrackListKeys(isEnabled: !model.isNowPlayingOpen) { step, extending in
+                if let key = selection.move(by: step, extending: extending, in: order) {
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(key) }
+                }
+            } onReturn: {
+                if let key = selection.cursor ?? selection.ordered(order).first, let i = order.firstIndex(of: key) {
+                    play(from: i)
+                }
+            } onSelectAll: {
+                selection.selectAll(order)
+            })
         }
         .contentMargins(.bottom, 96, for: .scrollContent)
         .background(alignment: .top) {
@@ -107,66 +130,61 @@ struct PlaylistPage: View {
         }
         .onChange(of: selection, initial: true) { _, _ in updateRemoveSelection() }
         .onChange(of: isEditable) { _, _ in updateRemoveSelection() }
+        .onChange(of: order) { _, new in selection.keep(new) }
         .onDisappear { model.removeSelection = nil }
-    }
-
-    /// Rows are told apart by their playlist entry when they have one (the same song can
-    /// be in a playlist twice), otherwise by position.
-    private func entryKey(_ track: Track, _ index: Int) -> String {
-        track.setVideoId ?? "\(index)"
-    }
-
-    private func updateRemoveSelection() {
-        guard isEditable, let selection,
-              let track = tracks.first(where: { $0.setVideoId == selection }) else {
-            model.removeSelection = nil
-            return
+        .alert("Delete \u{201C}\(playlist?.title ?? title)\u{201D}?", isPresented: $confirmingDelete) {
+            Button("Delete", role: .destructive, action: deletePlaylist)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It's removed from YouTube Music everywhere. This can't be undone.")
         }
-        model.removeSelection = { remove(track) }
     }
 
-    /// Takes the song out of the page at once and out of the playlist on YouTube Music,
-    /// putting it back if YouTube refuses.
-    private func remove(_ track: Track) {
-        guard let playlist, let entry = track.setVideoId,
-              let index = tracks.firstIndex(where: { $0.setVideoId == entry }) else { return }
-        tracks.remove(at: index)
-        if selection == entry { selection = nil }
-        Task {
-            do {
-                try await model.edits.remove([track], from: playlist.playlistId)
-            } catch {
-                tracks.insert(track, at: min(index, tracks.count))
+    // MARK: Header
+
+    /// Someone else's playlist can be saved to your library; yours and Liked music can't.
+    private func libraryState(_ playlist: Playlist) -> Bool? {
+        guard model.isSignedIn, let page = playlist.inLibrary else { return nil }
+        return model.edits.isSaved(playlist.playlistId, page: page)
+    }
+
+    private func toggleLibrary(_ playlist: Playlist) {
+        guard let saved = libraryState(playlist) else { return }
+        model.edits.setSaved(playlist.playlistId, !saved, title: playlist.title)
+    }
+
+    @ViewBuilder private func moreMenu(_ playlist: Playlist) -> some View {
+        Button("Start radio", action: startRadio)
+        if let saved = libraryState(playlist) {
+            Button(saved ? "Remove from library" : "Add to library") { toggleLibrary(playlist) }
+        }
+        AddToPlaylistMenu(title: "Add all to playlist", tracks: shown, model: model, excluding: playlist.playlistId)
+        if isEditable {
+            Divider()
+            Button("Edit details…") {
+                model.playlistSheet = .edit(PlaylistDraft(playlistId: playlist.playlistId, title: playlist.title,
+                                                          description: playlist.description ?? "",
+                                                          privacy: playlist.privacy ?? .private))
             }
+            Button("Delete playlist…") { confirmingDelete = true }
         }
     }
 
-    /// Moves a dragged entry in front of `successor` (or to the end).
-    private func move(_ moved: String, before successor: String?) {
-        guard let playlist, moved != successor,
-              let from = tracks.firstIndex(where: { $0.setVideoId == moved }) else { return }
-        let before = tracks
-        let item = tracks.remove(at: from)
-        let to = successor.flatMap { s in tracks.firstIndex { $0.setVideoId == s } } ?? tracks.count
-        tracks.insert(item, at: to)
-        guard tracks != before else { return }
-        // YouTube wants the entry that follows it now (none at the end).
-        let next = to + 1 < tracks.count ? tracks[to + 1].setVideoId : nil
+    private func deletePlaylist() {
+        guard let playlist else { return }
         Task {
-            do {
-                try await model.edits.move(moved, before: next, in: playlist.playlistId)
-            } catch {
-                tracks = before
-            }
+            guard (try? await model.edits.deletePlaylist(playlist.playlistId, title: playlist.title)) != nil else { return }
+            if model.history.isEmpty { model.open(.home) } else { model.goBack() }
         }
     }
+
+    // MARK: Loading and playing
 
     private func loadAll() async {
         do {
             let first = try await load(Self.firstPage)
             playlist = first
             tracks = first.tracks
-            selection = nil
             tint = await ArtworkLoader.shared.accent(for: first.thumbnails)
             var token = first.continuation
             while let t = token, !Task.isCancelled {
@@ -199,6 +217,59 @@ struct PlaylistPage: View {
         guard let id = playlist.authors.first?.id, id.hasPrefix("UC") else { return nil }
         return { model.open(.artist(id)) }
     }
+
+    // MARK: Editing your playlist
+
+    private func selectedTracks(_ rows: [(key: String, track: Track)]) -> [Track] {
+        rows.filter { selection.contains($0.key) }.map(\.track)
+    }
+
+    private func updateRemoveSelection() {
+        let selected = selectedTracks(rows)
+        guard isEditable, !selected.isEmpty else {
+            model.removeSelection = nil
+            return
+        }
+        let label = SongRemoval(place: .playlist) { _ in }.label(selected.count)
+        model.removeSelection = SelectionRemoval(label: label) { remove(selected) }
+    }
+
+    /// Takes the songs out of the page at once and out of the playlist on YouTube Music,
+    /// putting them back if YouTube refuses.
+    private func remove(_ removed: [Track]) {
+        guard let playlist else { return }
+        let entries = Set(removed.compactMap(\.setVideoId))
+        guard !entries.isEmpty else { return }
+        let before = tracks
+        tracks.removeAll { $0.setVideoId.map(entries.contains) ?? false }
+        Task {
+            do {
+                try await model.edits.remove(removed, from: playlist.playlistId)
+            } catch {
+                tracks = before
+            }
+        }
+    }
+
+    /// Moves a dragged entry in front of `successor` (or to the end).
+    private func move(_ moved: String, before successor: String?) {
+        guard let playlist, moved != successor,
+              let from = tracks.firstIndex(where: { $0.setVideoId == moved }) else { return }
+        let before = tracks
+        let item = tracks.remove(at: from)
+        let to = successor.flatMap { s in tracks.firstIndex { $0.setVideoId == s } } ?? tracks.count
+        tracks.insert(item, at: to)
+        guard tracks != before else { return }
+        // YouTube wants the entry that follows it now (none at the end).
+        let next = to + 1 < tracks.count ? tracks[to + 1].setVideoId : nil
+        Task {
+            do {
+                try await model.edits.move(moved, before: next, in: playlist.playlistId)
+            } catch {
+                tracks = before
+            }
+        }
+    }
 }
 
 // MARK: - Header
@@ -217,6 +288,11 @@ struct CollectionHeader: View {
     let play: () -> Void
     let shuffle: () -> Void
     let startRadio: () -> Void
+    /// Whether it's in your library (signed in, when YouTube lets it be saved), and the + / ✓ button's action.
+    var inLibrary: Bool? = nil
+    var onLibrary: (() -> Void)? = nil
+    /// The "…" menu's items, when there's more than Start radio.
+    var moreMenu: AnyView? = nil
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 24) {
@@ -258,8 +334,25 @@ struct CollectionHeader: View {
                         .buttonStyle(AccentPillStyle(accent: accent))
                     Button(action: shuffle) { Label("Shuffle", systemImage: "shuffle") }
                         .buttonStyle(AccentPillStyle(accent: accent))
+                    if let inLibrary, let onLibrary {
+                        Button(action: onLibrary) {
+                            Image(systemName: inLibrary ? "checkmark" : "plus")
+                                .font(.system(size: 13, weight: .semibold))
+                                .contentTransition(.symbolEffect(.replace))
+                                .frame(width: 30, height: 30)
+                                .background(Circle().fill(.primary.opacity(0.1)))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(inLibrary ? "Remove from library" : "Add to library")
+                        .accessibilityLabel(inLibrary ? "Remove from library" : "Add to library")
+                    }
                     Menu {
-                        Button("Start radio", action: startRadio)
+                        if let moreMenu {
+                            moreMenu
+                        } else {
+                            Button("Start radio", action: startRadio)
+                        }
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 13, weight: .semibold))
@@ -310,7 +403,7 @@ struct TrackColumns: Layout {
     var albumStyle = false
     let spacing: CGFloat = 12
 
-    private var fixed: [CGFloat] { albumStyle ? [26, 0, 0, 0, 0, 20, 44, 20] : [26, 28, 0, 0, 0, 20, 44, 20] }
+    private var fixed: [CGFloat] { albumStyle ? [26, 0, 0, 0, 0, 20, 54, 20] : [26, 28, 0, 0, 0, 20, 54, 20] }
     private var weights: [CGFloat] { albumStyle ? [0, 0, 2.6, 1.4, 0, 0, 0, 0] : [0, 0, 2.2, 1.4, 1.4, 0, 0, 0] }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -368,8 +461,10 @@ struct TrackRow: View {
     /// On album pages: the album's artists. Hides artwork and album, and shows a song's
     /// artists only when they differ (features).
     var albumArtists: [String]? = nil
-    /// On your own playlist's page: Remove from this playlist.
-    var onRemove: (() -> Void)? = nil
+    /// When this row is one of several selected: those songs, for its menu.
+    var menuTracks: [Track]? = nil
+    /// Remove from this playlist (your own) or from history.
+    var removal: SongRemoval? = nil
     let onPlay: () -> Void
     let onSelect: () -> Void
 
@@ -453,7 +548,7 @@ struct TrackRow: View {
     }
 
     private var menuItems: some View {
-        SongMenuItems(track: track, model: model, onRemove: onRemove)
+        SongMenuItems(tracks: menuTracks ?? [track], model: model, removal: removal)
     }
 }
 

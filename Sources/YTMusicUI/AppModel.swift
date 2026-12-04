@@ -20,9 +20,11 @@ public final class AppModel {
     /// Likes and playlist changes.
     public let edits: LibraryEdits
     /// Songs for the New playlist sheet, while it's open.
-    public var newPlaylistSongs: [Track]?
-    /// Set by your own playlist's page while a song is selected: Song → Remove from playlist (Delete).
-    public var removeSelection: (() -> Void)?
+    /// New playlist… or Edit details…, while its sheet is up.
+    public var playlistSheet: PlaylistSheetMode?
+    /// Set by a page while songs it can remove are selected (your playlist, History):
+    /// Song → Remove… (Delete).
+    public var removeSelection: SelectionRemoval?
     public let settings: AppSettings
     /// Encore's own updates (Sparkle).
     public let updater = AppUpdater()
@@ -134,7 +136,7 @@ public final class AppModel {
         if settings.startsOnLastPage, let key = settings.lastPageKey, let item = SidebarItem(storageKey: key) {
             selection = item
         }
-        edits.onPlaylistsChanged = { [weak self] in Task { await self?.load() } }
+        edits.onPlaylistsChanged = { [weak self] isCurrent in Task { await self?.reloadPlaylists(until: isCurrent) } }
     }
 
     /// Reopens a saved playlist page once the sidebar's playlists are known.
@@ -173,6 +175,23 @@ public final class AppModel {
     }
 
     /// Loads what the sidebar needs. Safe to call again to refresh.
+    /// Dislikes the song (or takes it back); disliking the playing song skips it.
+    public func toggleDislike(_ track: Track) {
+        let disliking = !edits.isDisliked(track)
+        edits.toggleDislike(track)
+        if disliking, engine.currentTrack?.videoId == track.videoId, engine.hasNext { engine.next() }
+    }
+
+    /// Reloads the sidebar's playlists (and Add to playlist's) until YouTube shows a change,
+    /// for up to about 20 seconds.
+    func reloadPlaylists(until isCurrent: ([PlaylistSummary]) -> Bool) async {
+        for _ in 0..<10 {
+            await load()
+            if isCurrent(playlists) { return }
+            try? await Task.sleep(for: .seconds(2))
+        }
+    }
+
     public func load() async {
         guard isSignedIn, let all = try? await ytmusic.libraryPlaylists() else { return }
         // "LM" is Liked Music and "SE" is Episodes for Later; both have their own places.
@@ -295,4 +314,31 @@ struct MissingToolResolver: StreamResolver {
     func resolve(videoId: String) async throws -> ResolvedStream {
         throw StreamError.toolMissing("yt-dlp isn't installed. Settings → Storage can install it.")
     }
+}
+
+/// The sheet for making a playlist or editing one of yours.
+public enum PlaylistSheetMode: Identifiable {
+    case new([Track])
+    case edit(PlaylistDraft)
+
+    public var id: String {
+        switch self {
+        case .new: "new"
+        case .edit(let draft): "edit-" + draft.playlistId
+        }
+    }
+}
+
+/// One of your playlists' details as they are now, for Edit details….
+public struct PlaylistDraft {
+    public var playlistId: String
+    public var title: String
+    public var description: String
+    public var privacy: PlaylistPrivacy
+}
+
+/// Song → Remove… for the selected songs: its label and what it does.
+public struct SelectionRemoval {
+    public var label: String
+    public var action: () -> Void
 }
