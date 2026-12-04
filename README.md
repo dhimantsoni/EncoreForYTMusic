@@ -73,3 +73,17 @@ swift run ytm-cli playlist <id> | queue <videoId> [--radio] | lyrics <videoId>
 swift run ytm-cli whoami | library | liked | songs
 swift run ytm-cli play <videoId> | play --playlist <id>   # n p t s r l q while playing
 ```
+
+## Credits
+
+- **[Better Lyrics](https://betterlyrics.org)** provides Encore's
+  word-by-word lyrics through its free [lyrics API](https://docs.betterlyrics.org). It's off by
+  default: turn it on in Settings → Playback → Word-by-word lyrics. When it's on, Encore sends
+  each song's title, artist, album and length to Better Lyrics, and falls back to YouTube Music's
+  lyrics for songs it doesn't have. An API key is optional (Better Lyrics isn't issuing new ones
+  right now); one entered in Settings is kept in the Keychain. Lyrics belong to their
+  songwriters and publishers.
+- [Sparkle](https://sparkle-project.org) installs Encore's updates.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds each song's audio, and
+  [deno](https://deno.com) runs the JavaScript yt-dlp needs. Their licenses ship in
+  `Encore.app/Contents/Resources/Licenses`.

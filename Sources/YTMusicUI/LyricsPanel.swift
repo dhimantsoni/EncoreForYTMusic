@@ -10,13 +10,16 @@ import PlayerKit
 import SwiftUI
 import YTMusicKit
 
-/// Fetches and caches lyrics per song (including "this song has none").
+/// Fetches and caches lyrics per song (including "this song has none"). YouTube Music's
+/// lyrics by default; with Settings → Playback → Word-by-word lyrics on, Better Lyrics'
+/// first, falling back to YouTube Music's when it doesn't have the song.
 @MainActor @Observable
 public final class LyricsStore {
     public enum Status: Equatable {
         case loading
         case none
-        case loaded(Lyrics)
+        case timed(TimedLyrics)
+        case plain(text: String, source: String?)
     }
 
     @ObservationIgnored private let ytmusic: YTMusic
@@ -26,14 +29,28 @@ public final class LyricsStore {
 
     public func status(for videoId: String) -> Status { cache[videoId] ?? .loading }
 
-    public func load(_ videoId: String) async {
+    /// Forgets every song's lyrics, so they load again (after the lyrics settings change).
+    public func reset() { cache = [:] }
+
+    /// `duration` is the player's, for tracks that don't list their length.
+    public func load(_ track: Track, duration: TimeInterval?) async {
+        let videoId = track.videoId
         if let known = cache[videoId], known != .loading { return }
         cache[videoId] = .loading
+        if UserDefaults.standard.bool(forKey: BetterLyrics.enabledKey),
+           let length = track.duration ?? duration, length > 0,
+           let words = try? await BetterLyrics.lyrics(for: track, duration: length, key: BetterLyrics.apiKey) {
+            cache[videoId] = .timed(words)
+            return
+        }
         do {
             let queue = try await ytmusic.watchQueue(videoId: videoId)
             guard let browseId = queue.lyricsBrowseId, let lyrics = try await ytmusic.lyrics(browseId: browseId)
             else { cache[videoId] = Status.none; return }
-            cache[videoId] = .loaded(lyrics)
+            cache[videoId] = lyrics.isTimed
+                ? .timed(TimedLyrics(lines: lyrics.lines.map { .init(text: $0.text, start: $0.start, end: $0.end) },
+                                     source: lyrics.source))
+                : .plain(text: lyrics.text, source: lyrics.source)
         } catch {
             // Leave it unknown so the next open tries again.
             cache[videoId] = nil
@@ -42,9 +59,10 @@ public final class LyricsStore {
 }
 
 /// The lyrics panel (DESIGN.md → Lyrics). Every line the same large bold size; only the
-/// line being sung is sharp and bright, the rest are dimmed and blurred. The list scrolls
-/// so the current line sits just above the middle. Click a line to jump to it. Hovering the
-/// panel lifts the blur so you can read ahead.
+/// line being sung is sharp and bright, the rest are dimmed and blurred. With word timing
+/// the words light up as they're sung. The list scrolls so the current line sits just
+/// above the middle. Click a line to jump to it. Hovering the panel lifts the blur so you
+/// can read ahead.
 struct LyricsPanel: View {
     let engine: PlayerEngine
     let store: LyricsStore
@@ -60,18 +78,16 @@ struct LyricsPanel: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                case .loaded(let lyrics):
-                    if lyrics.isTimed {
-                        TimedLyricsView(engine: engine, lyrics: lyrics)
-                    } else {
-                        PlainLyricsView(lyrics: lyrics)
-                    }
+                case .timed(let lyrics):
+                    TimedLyricsView(engine: engine, lyrics: lyrics)
+                case .plain(let text, let source):
+                    PlainLyricsView(text: text, source: source)
                 }
             }
         }
         .task(id: engine.currentTrack?.videoId) {
-            guard let id = engine.currentTrack?.videoId else { return }
-            await store.load(id)
+            guard let track = engine.currentTrack else { return }
+            await store.load(track, duration: engine.duration)
         }
     }
 }
@@ -80,7 +96,7 @@ struct LyricsPanel: View {
 
 private struct TimedLyricsView: View {
     let engine: PlayerEngine
-    let lyrics: Lyrics
+    let lyrics: TimedLyrics
 
     @State private var current: Int?
     @State private var hoveringPanel = false
@@ -92,7 +108,7 @@ private struct TimedLyricsView: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { index, line in
-                        LyricLineView(text: line.text, state: lineState(index)) {
+                        LyricLineView(line: line, state: lineState(index), playing: playing, clock: clock) {
                             engine.seek(to: line.start)
                         }
                         .id(index)
@@ -127,6 +143,12 @@ private struct TimedLyricsView: View {
         }
     }
 
+    /// The player's own clock, read every frame by the line being sung word by word.
+    private func clock() -> TimeInterval {
+        let t = engine.avPlayer.currentTime().seconds
+        return t.isFinite ? t : 0
+    }
+
     private func tick() {
         let t = engine.avPlayer.currentTime().seconds
         guard t.isFinite else { return }
@@ -143,13 +165,14 @@ private struct TimedLyricsView: View {
 // MARK: - Plain
 
 private struct PlainLyricsView: View {
-    let lyrics: Lyrics
+    let text: String
+    let source: String?
     @Environment(\.lyricsSize) private var lyricsSize
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(lyrics.text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
+                ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
                     Text(line.isEmpty ? " " : line)
                         .font(.system(size: lyricsSize, weight: .bold))
                         .foregroundStyle(.white.opacity(0.85))
@@ -157,7 +180,7 @@ private struct PlainLyricsView: View {
                         .padding(.vertical, 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let source = lyrics.source {
+                if let source {
                     Text(source)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -177,8 +200,11 @@ struct LyricLineView: View {
     enum State { case current, currentPaused, other, readable }
     @Environment(\.lyricsSize) private var lyricsSize
 
-    let text: String
+    let line: TimedLyrics.Line
     let state: State
+    let playing: Bool
+    /// The player's clock, read every frame while this line's words are lighting up.
+    let clock: () -> TimeInterval
     let action: () -> Void
 
     @SwiftUI.State private var hovering = false
@@ -193,26 +219,108 @@ struct LyricLineView: View {
     }
 
     private var blur: CGFloat { state == .other ? 2.5 : 0 }
+    private var isCurrent: Bool { state == .current || state == .currentPaused }
+    private var edge: HorizontalAlignment { line.isSecondSinger ? .trailing : .leading }
 
     var body: some View {
         Button(action: action) {
-            Text(text)
-                .font(.system(size: lyricsSize, weight: .bold))
-                .foregroundStyle(.white.opacity(opacity))
-                .blur(radius: blur)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(.white.opacity(hovering ? 0.08 : 0)))
-                .contentShape(Rectangle())
+            VStack(alignment: edge, spacing: 4) {
+                words(line.syllables, text: line.text, size: lyricsSize)
+                if !line.background.isEmpty {
+                    // Background vocals: smaller, under the line.
+                    words(line.background, text: line.backgroundText, size: (lyricsSize * 0.62).rounded())
+                }
+            }
+            .blur(radius: blur)
+            .multilineTextAlignment(line.isSecondSinger ? .trailing : .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: Alignment(horizontal: edge, vertical: .center))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(.white.opacity(hovering ? 0.08 : 0)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.35), value: state)
         .animation(.easeOut(duration: 0.12), value: hovering)
+    }
+
+    /// The line being sung lights up word by word when it has word timing; otherwise
+    /// (and for every other line) it's drawn whole at the line's brightness.
+    @ViewBuilder
+    private func words(_ syllables: [TimedLyrics.Syllable], text: String, size: CGFloat) -> some View {
+        let font = Font.system(size: size, weight: .bold)
+        if isCurrent, !syllables.isEmpty {
+            TimelineView(.animation(paused: !playing)) { _ in
+                WordSweep.text(syllables)
+                    .font(font)
+                    .foregroundStyle(.white)
+                    .textRenderer(WordSweep(time: clock(), syllables: syllables, sung: playing ? 1 : 0.7))
+            }
+        } else {
+            Text(text)
+                .font(font)
+                .foregroundStyle(.white.opacity(opacity))
+        }
+    }
+}
+
+/// Draws a line's syllables dimmed, with a soft-edged light sweeping across each one as
+/// it's sung (sung words also rise a little), as Apple Music does.
+private struct WordSweep: TextRenderer {
+    var time: TimeInterval
+    var syllables: [TimedLyrics.Syllable]
+    /// Brightness of sung words (lower while paused); the rest are at `unsung`.
+    var sung: Double
+    var unsung = 0.36
+
+    /// Width of the sweep's soft edge.
+    private static let feather: CGFloat = 14
+
+    struct Index: TextAttribute { let value: Int }
+
+    /// The syllables as one Text, each tagged with its index so `draw` can time it.
+    static func text(_ syllables: [TimedLyrics.Syllable]) -> Text {
+        syllables.indices.reduce(Text(verbatim: "")) { text, i in
+            Text("\(text)\(Text(verbatim: syllables[i].text).customAttribute(Index(value: i)))")
+        }
+    }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout {
+            for run in line {
+                guard let i = run[Index.self]?.value, syllables.indices.contains(i) else {
+                    context.draw(run)
+                    continue
+                }
+                let syllable = syllables[i]
+                let progress = min(max((time - syllable.start) / max(syllable.end - syllable.start, 0.01), 0), 1)
+                var ctx = context
+                ctx.translateBy(x: 0, y: -2 * progress)
+                if progress >= 1 {
+                    ctx.opacity = sung
+                    ctx.draw(run)
+                    continue
+                }
+                var dim = ctx
+                dim.opacity = unsung
+                dim.draw(run)
+                guard progress > 0 else { continue }
+                let bounds = run.typographicBounds.rect
+                let front = bounds.minX - Self.feather + (bounds.width + Self.feather) * progress
+                ctx.drawLayer { layer in
+                    layer.opacity = sung
+                    layer.draw(run)
+                    layer.blendMode = .destinationIn
+                    layer.fill(Path(bounds.insetBy(dx: -4, dy: -8)),
+                               with: .linearGradient(Gradient(colors: [.white, .clear]),
+                                                     startPoint: CGPoint(x: front, y: 0),
+                                                     endPoint: CGPoint(x: front + Self.feather, y: 0)))
+                }
+            }
+        }
     }
 }
 
