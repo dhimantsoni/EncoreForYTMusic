@@ -5,7 +5,7 @@ Native macOS YouTube Music client (personal use), SwiftUI, no WebView.
 | Repo | What |
 |---|---|
 | [YTMusicKit](https://github.com/dhimantsoni/YTMusicKit) | InnerTube API client (search, library, playlists, queue, lyrics) |
-| [PlayerKit](https://github.com/dhimantsoni/PlayerKit) | yt-dlp stream resolver, cache, AVQueuePlayer engine, Now Playing |
+| [PlayerKit](https://github.com/dhimantsoni/PlayerKit) | stream resolving (native, yt-dlp as fallback), cache, AVQueuePlayer engine, Now Playing |
 | YTMusicClient (this) | the app (phase 4), plus the `ytm-cli` dev tool and the phase 1 spike |
 
 YTMusicKit and PlayerKit are pulled in as Swift packages from GitHub by version tag.
@@ -84,9 +84,11 @@ swift run ytm-cli play <videoId> | play --playlist <id>   # n p t s r l q while 
   right now); one entered in Settings is kept in the Keychain. Lyrics belong to their
   songwriters and publishers.
 - [Sparkle](https://sparkle-project.org) installs Encore's updates.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds each song's audio, and
-  [deno](https://deno.com) runs the JavaScript yt-dlp needs. Their licenses ship in
-  `Encore.app/Contents/Resources/Licenses`.
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) finds each song's audio when Encore can't
+  itself (signed out, or without Premium), and [deno](https://deno.com) runs the JavaScript
+  yt-dlp needs. Their licenses ship in `Encore.app/Contents/Resources/Licenses`. Encore's own
+  stream lookup runs yt-dlp's challenge solver scripts ([ejs](https://github.com/yt-dlp/ejs),
+  Unlicense, with meriyah and astring inside) in JavaScriptCore.
 
 ## License
 
