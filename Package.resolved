@@ -5,8 +5,17 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/dhimantsoni/PlayerKit.git",
       "state" : {
-        "revision" : "0ed07d187417eedc8f6e9c8135fe55d19944c3b6",
-        "version" : "0.4.0"
+        "revision" : "a19180ad01b7874217bd653093ab1f1791dafb11",
+        "version" : "0.4.1"
+      }
+    },
+    {
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
+        "version" : "2.10.1"
       }
     },
     {
@@ -14,8 +23,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/dhimantsoni/YTMusicKit.git",
       "state" : {
-        "revision" : "ebf3d82f27a7e704135c104744f87bc5df3e8d43",
-        "version" : "0.7.0"
+        "revision" : "2750596417d7e325e2b94fe379941f722cb2f160",
+        "version" : "0.8.0"
       }
     }
   ],

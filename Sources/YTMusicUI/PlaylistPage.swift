@@ -20,11 +20,20 @@ struct PlaylistPage: View {
 
     @State private var playlist: Playlist?
     @State private var tracks: [Track] = []
-    /// The loaded songs, less explicit ones when Settings hides them.
-    private var shown: [Track] { model.settings.visible(tracks) }
+    /// The loaded songs, less explicit ones when Settings hides them (and, in Liked music,
+    /// songs unliked since).
+    private var shown: [Track] {
+        let visible = model.settings.visible(tracks)
+        return isLikedMusic ? visible.filter { !model.edits.wasUnliked($0) } : visible
+    }
+    private var isLikedMusic: Bool { playlist?.playlistId == "LM" }
+    /// Your own playlist: songs can be removed and dragged into a new order.
+    private var isEditable: Bool { playlist?.isEditable == true && model.isSignedIn }
     @State private var failed = false
     @State private var tint: NSColor?
     @State private var selection: String?
+    /// The row a dragged song would land in front of ("" for the end).
+    @State private var dropTarget: String?
     @Environment(\.colorScheme) private var colorScheme
 
     /// Songs loaded before the page shows; the rest follow in the background.
@@ -50,13 +59,28 @@ struct PlaylistPage: View {
                     TrackListHeader()
                     LazyVStack(spacing: 0) {
                         ForEach(Array(shown.enumerated()), id: \.offset) { index, track in
-                            TrackRow(engine: model.engine, track: track, number: index + 1,
+                            let key = entryKey(track, index)
+                            TrackRow(model: model, track: track, number: index + 1,
                                      isStriped: index.isMultiple(of: 2), accent: accent,
-                                     isSelected: selection == "\(index)") {
+                                     isSelected: selection == key,
+                                     onRemove: isEditable ? { remove(track) } : nil) {
                                 play(from: index)
                             } onSelect: {
-                                selection = "\(index)"
+                                selection = key
                             }
+                            .modifier(Reorderable(enabled: isEditable, entry: track.setVideoId, target: $dropTarget,
+                                                  accent: accent) { moved in
+                                move(moved, before: track.setVideoId)
+                            })
+                        }
+                        if isEditable {
+                            // Drop here to move a song to the end.
+                            Color.clear
+                                .frame(height: 24)
+                                .modifier(Reorderable(enabled: true, entry: "", target: $dropTarget, accent: accent,
+                                                      draggable: false) { moved in
+                                    move(moved, before: nil)
+                                })
                         }
                     }
                     .padding(.horizontal, 16)
@@ -78,6 +102,63 @@ struct PlaylistPage: View {
                 .animation(.easeOut(duration: 0.4), value: tint)
         }
         .task { await loadAll() }
+        .onChange(of: playlist.flatMap { model.edits.revisions[$0.playlistId] }) { _, _ in
+            Task { await loadAll() }
+        }
+        .onChange(of: selection, initial: true) { _, _ in updateRemoveSelection() }
+        .onChange(of: isEditable) { _, _ in updateRemoveSelection() }
+        .onDisappear { model.removeSelection = nil }
+    }
+
+    /// Rows are told apart by their playlist entry when they have one (the same song can
+    /// be in a playlist twice), otherwise by position.
+    private func entryKey(_ track: Track, _ index: Int) -> String {
+        track.setVideoId ?? "\(index)"
+    }
+
+    private func updateRemoveSelection() {
+        guard isEditable, let selection,
+              let track = tracks.first(where: { $0.setVideoId == selection }) else {
+            model.removeSelection = nil
+            return
+        }
+        model.removeSelection = { remove(track) }
+    }
+
+    /// Takes the song out of the page at once and out of the playlist on YouTube Music,
+    /// putting it back if YouTube refuses.
+    private func remove(_ track: Track) {
+        guard let playlist, let entry = track.setVideoId,
+              let index = tracks.firstIndex(where: { $0.setVideoId == entry }) else { return }
+        tracks.remove(at: index)
+        if selection == entry { selection = nil }
+        Task {
+            do {
+                try await model.edits.remove([track], from: playlist.playlistId)
+            } catch {
+                tracks.insert(track, at: min(index, tracks.count))
+            }
+        }
+    }
+
+    /// Moves a dragged entry in front of `successor` (or to the end).
+    private func move(_ moved: String, before successor: String?) {
+        guard let playlist, moved != successor,
+              let from = tracks.firstIndex(where: { $0.setVideoId == moved }) else { return }
+        let before = tracks
+        let item = tracks.remove(at: from)
+        let to = successor.flatMap { s in tracks.firstIndex { $0.setVideoId == s } } ?? tracks.count
+        tracks.insert(item, at: to)
+        guard tracks != before else { return }
+        // YouTube wants the entry that follows it now (none at the end).
+        let next = to + 1 < tracks.count ? tracks[to + 1].setVideoId : nil
+        Task {
+            do {
+                try await model.edits.move(moved, before: next, in: playlist.playlistId)
+            } catch {
+                tracks = before
+            }
+        }
     }
 
     private func loadAll() async {
@@ -85,6 +166,7 @@ struct PlaylistPage: View {
             let first = try await load(Self.firstPage)
             playlist = first
             tracks = first.tracks
+            selection = nil
             tint = await ArtworkLoader.shared.accent(for: first.thumbnails)
             var token = first.continuation
             while let t = token, !Task.isCancelled {
@@ -221,14 +303,15 @@ struct AccentPillStyle: ButtonStyle {
 
 // MARK: - Track list
 
-/// Song, artist and album share the width 2.2 : 1.4 : 1.4; the other columns are fixed.
+/// Song, artist and album share the width 2.2 : 1.4 : 1.4; the other columns (number,
+/// artwork, heart, time, "…") are fixed.
 /// Album pages drop the artwork and album columns (song and artist share 2.6 : 1.4).
 struct TrackColumns: Layout {
     var albumStyle = false
     let spacing: CGFloat = 12
 
-    private var fixed: [CGFloat] { albumStyle ? [26, 0, 0, 0, 0, 44, 20] : [26, 28, 0, 0, 0, 44, 20] }
-    private var weights: [CGFloat] { albumStyle ? [0, 0, 2.6, 1.4, 0, 0, 0] : [0, 0, 2.2, 1.4, 1.4, 0, 0] }
+    private var fixed: [CGFloat] { albumStyle ? [26, 0, 0, 0, 0, 20, 44, 20] : [26, 28, 0, 0, 0, 20, 44, 20] }
+    private var weights: [CGFloat] { albumStyle ? [0, 0, 2.6, 1.4, 0, 0, 0, 0] : [0, 0, 2.2, 1.4, 1.4, 0, 0, 0] }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         CGSize(width: proposal.width ?? 600, height: 40)
@@ -247,7 +330,7 @@ struct TrackColumns: Layout {
                 continue
             }
             let size = view.sizeThatFits(ProposedViewSize(width: w, height: bounds.height))
-            let align: CGFloat = i == 0 || i == 5 ? w - size.width : 0   // number and time sit right
+            let align: CGFloat = i == 0 || i == 6 ? w - size.width : 0   // number and time sit right
             view.place(at: CGPoint(x: x + align, y: bounds.midY), anchor: .leading,
                        proposal: ProposedViewSize(width: w, height: size.height))
             x += w + spacing
@@ -263,6 +346,7 @@ struct TrackListHeader: View {
             Text("Song")
             Text("Artist")
             Text("Album")
+            Color.clear.frame(width: 0)
             Text("Time")
             Color.clear.frame(width: 0)
         }
@@ -275,7 +359,7 @@ struct TrackListHeader: View {
 }
 
 struct TrackRow: View {
-    let engine: PlayerEngine
+    let model: AppModel
     let track: Track
     let number: Int
     let isStriped: Bool
@@ -284,10 +368,14 @@ struct TrackRow: View {
     /// On album pages: the album's artists. Hides artwork and album, and shows a song's
     /// artists only when they differ (features).
     var albumArtists: [String]? = nil
+    /// On your own playlist's page: Remove from this playlist.
+    var onRemove: (() -> Void)? = nil
     let onPlay: () -> Void
     let onSelect: () -> Void
 
     @State private var hovering = false
+
+    private var engine: PlayerEngine { model.engine }
 
     private var isCurrent: Bool { engine.currentTrack?.videoId == track.videoId }
 
@@ -309,6 +397,11 @@ struct TrackRow: View {
             }
             Text(artistText).foregroundStyle(.secondary).lineLimit(1)
             Text(albumArtists == nil ? track.album?.name ?? "" : "").foregroundStyle(.secondary).lineLimit(1)
+            if model.isSignedIn {
+                HeartButton(track: track, edits: model.edits, size: 12, showsEmpty: hovering)
+            } else {
+                Color.clear.frame(width: 0)
+            }
             Text(track.duration.map(ProgressBar.format) ?? "")
                 .font(.system(size: 12).monospacedDigit())
                 .foregroundStyle(.secondary)
@@ -359,11 +452,8 @@ struct TrackRow: View {
         .help("More")
     }
 
-    @ViewBuilder private var menuItems: some View {
-        Button("Play next") { engine.playNext([track]) }
-        Button("Add to queue") { engine.addToQueue([track]) }
-        Divider()
-        Button("Start radio") { Task { try? await engine.playRadio(for: track) } }
+    private var menuItems: some View {
+        SongMenuItems(track: track, model: model, onRemove: onRemove)
     }
 }
 
@@ -396,5 +486,56 @@ struct EqualizerBars: View {
             .frame(width: 14, height: 12, alignment: .bottom)
         }
         .accessibilityLabel(isPlaying ? "Playing" : "Paused")
+    }
+}
+
+/// Your own playlist's rows: drag one onto another to move it in front of it. The row it
+/// would land in front of shows a line along its top.
+private struct Reorderable: ViewModifier {
+    let enabled: Bool
+    /// The row's playlist entry (`setVideoId`); "" for the drop zone after the last row.
+    let entry: String?
+    @Binding var target: String?
+    let accent: Color
+    var draggable = true
+    let onDrop: (String) -> Void
+
+    func body(content: Content) -> some View {
+        if enabled, let entry {
+            let droppable = content
+                .overlay(alignment: .top) {
+                    Capsule()
+                        .fill(accent)
+                        .frame(height: 2)
+                        .opacity(target == entry ? 1 : 0)
+                        .offset(y: -1)
+                        .allowsHitTesting(false)
+                }
+                .dropDestination(for: String.self) { items, _ in
+                    target = nil
+                    guard let moved = items.first, !moved.isEmpty else { return false }
+                    onDrop(moved)
+                    return true
+                } isTargeted: { inside in
+                    if inside { target = entry } else if target == entry { target = nil }
+                }
+            if draggable {
+                droppable.draggable(entry) { DragPreview() }
+            } else {
+                droppable
+            }
+        } else {
+            content
+        }
+    }
+}
+
+/// What follows the pointer while dragging a row.
+private struct DragPreview: View {
+    var body: some View {
+        Image(systemName: "music.note")
+            .font(.system(size: 14, weight: .semibold))
+            .frame(width: 32, height: 32)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }

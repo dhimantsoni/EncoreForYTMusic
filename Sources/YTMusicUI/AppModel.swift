@@ -17,6 +17,12 @@ public final class AppModel {
     public let ytmusic: YTMusic
     public let engine: PlayerEngine
     public let lyrics: LyricsStore
+    /// Likes and playlist changes.
+    public let edits: LibraryEdits
+    /// Songs for the New playlist sheet, while it's open.
+    public var newPlaylistSongs: [Track]?
+    /// Set by your own playlist's page while a song is selected: Song → Remove from playlist (Delete).
+    public var removeSelection: (() -> Void)?
     public let settings: AppSettings
     /// Encore's own updates (Sparkle).
     public let updater = AppUpdater()
@@ -123,10 +129,12 @@ public final class AppModel {
         }
         engine = PlayerEngine(streams: StreamCache(resolver: makeResolver(true)), ytmusic: ytmusic)
         lyrics = LyricsStore(ytmusic: ytmusic)
+        edits = LibraryEdits(ytmusic: ytmusic)
         settings = AppSettings(engine: engine, makeResolver: makeResolver)
         if settings.startsOnLastPage, let key = settings.lastPageKey, let item = SidebarItem(storageKey: key) {
             selection = item
         }
+        edits.onPlaylistsChanged = { [weak self] in Task { await self?.load() } }
     }
 
     /// Reopens a saved playlist page once the sidebar's playlists are known.
@@ -160,6 +168,7 @@ public final class AppModel {
         signInChanges += 1
         settings.refreshResolver()
         playlists = []
+        edits.reset()
         Task { await load() }
     }
 
@@ -169,6 +178,10 @@ public final class AppModel {
         // "LM" is Liked Music and "SE" is Episodes for Later; both have their own places.
         playlists = all.filter { !["LM", "SE"].contains($0.playlistId) }
         restorePlaylistPage()
+        // Add to playlist's list; YouTube wants a song to ask about, any will do.
+        var seed = engine.currentTrack?.videoId
+        if seed == nil { seed = (try? await ytmusic.likedSongs(limit: 1))?.tracks.first?.videoId }
+        if let seed { await edits.refreshChoices(videoId: seed) }
     }
 
     #if DEBUG

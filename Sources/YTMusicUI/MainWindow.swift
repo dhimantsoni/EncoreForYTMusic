@@ -44,9 +44,13 @@ public struct MainWindow: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         MiniPlayerCapsule(engine: model.engine, isLyricsOpen: $model.isLyricsOpen,
                                           isQueueOpen: $model.isQueueOpen, onExpand: openNowPlaying,
-                                          onPanel: { model.togglePanel(lyrics: $0) })
+                                          onPanel: { model.togglePanel(lyrics: $0) },
+                                          edits: model.isSignedIn ? model.edits : nil)
                             .padding(.horizontal, 24)
                             .padding(.bottom, 18)
+                        // "Added to …" and other notices, just above the capsule.
+                        NoticeView(edits: model.edits)
+                            .padding(.bottom, 88)
                     }
                     // Lyrics or Playing next beside the page (the now-playing view shows its own).
                     if (model.isLyricsOpen || model.isQueueOpen) && !model.isNowPlayingOpen {
@@ -74,13 +78,18 @@ public struct MainWindow: View {
         .overlay {
             if model.isNowPlayingOpen {
                 // Grows up out of the capsule at the bottom of the window.
-                NowPlayingView(engine: model.engine, lyrics: model.lyrics, isLyricsOpen: $model.isLyricsOpen,
+                NowPlayingView(engine: model.engine, lyrics: model.lyrics, edits: model.isSignedIn ? model.edits : nil,
+                               isLyricsOpen: $model.isLyricsOpen,
                                isQueueOpen: $model.isQueueOpen) { model.isNowPlayingOpen = false }
                     .ignoresSafeArea()
                     .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.86), value: model.isNowPlayingOpen)
+        .sheet(isPresented: Binding(get: { model.newPlaylistSongs != nil },
+                                    set: { if !$0 { model.newPlaylistSongs = nil } })) {
+            NewPlaylistSheet(model: model, songs: model.newPlaylistSongs ?? [])
+        }
         .task {
             await model.load()
             #if DEBUG

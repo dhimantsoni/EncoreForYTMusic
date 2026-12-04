@@ -22,12 +22,16 @@ public struct MiniPlayerCapsule: View {
     var onExpand: () -> Void
     /// Opens (or closes) Lyrics (`true`) or Playing next (`false`) in the now-playing view.
     var onPanel: (Bool) -> Void
+    /// Likes (the heart after the title); nil hides the heart.
+    var edits: LibraryEdits?
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var artworkAccent: NSColor?
 
     public init(engine: PlayerEngine, isLyricsOpen: Binding<Bool>, isQueueOpen: Binding<Bool>,
-                onExpand: @escaping () -> Void = {}, onPanel: @escaping (Bool) -> Void = { _ in }) {
+                onExpand: @escaping () -> Void = {}, onPanel: @escaping (Bool) -> Void = { _ in },
+                edits: LibraryEdits? = nil) {
+        self.edits = edits
         self.engine = engine
         _isLyricsOpen = isLyricsOpen
         _isQueueOpen = isQueueOpen
@@ -96,7 +100,7 @@ public struct MiniPlayerCapsule: View {
     // MARK: Middle
 
     private var nowPlaying: some View {
-        NowPlayingBlock(engine: engine, onExpand: onExpand)
+        NowPlayingBlock(engine: engine, edits: edits, onExpand: onExpand)
     }
 
     // MARK: Right
@@ -275,6 +279,7 @@ public struct ArtworkView: View {
 /// Click or drag to seek.
 struct NowPlayingBlock: View {
     let engine: PlayerEngine
+    var edits: LibraryEdits?
     let onExpand: () -> Void
 
     @State private var barHover = false
@@ -339,6 +344,13 @@ struct NowPlayingBlock: View {
             }
             .layoutPriority(-1) // the text gives way; "…" keeps its place
             Spacer(minLength: 8)
+            if let edits, engine.currentTrack != nil {
+                HeartButton(track: engine.currentTrack, edits: edits, size: 12)
+                    .opacity(scrubbing ? 0 : 1)
+                    .task(id: engine.currentTrack?.videoId) {
+                        if let track = engine.currentTrack { await edits.lookUpLike(track) }
+                    }
+            }
             // Right edge flush with the bar's end, centred on the artwork (as Apple Music).
             moreMenu
                 .opacity(scrubbing ? 0 : 1)

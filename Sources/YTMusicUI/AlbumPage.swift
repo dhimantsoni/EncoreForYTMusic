@@ -42,7 +42,7 @@ struct AlbumPage: View {
 
                     LazyVStack(spacing: 0) {
                         ForEach(Array(model.settings.visible(album.tracks).enumerated()), id: \.offset) { i, track in
-                            TrackRow(engine: model.engine, track: track, number: i + 1,
+                            TrackRow(model: model, track: track, number: i + 1,
                                      isStriped: i.isMultiple(of: 2), accent: accent, isSelected: selection == i,
                                      albumArtists: album.artists.map(\.name)) {
                                 play(from: i)

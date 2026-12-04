@@ -94,10 +94,22 @@ private struct MenuItems: View {
             .keyboardShortcut("r", modifiers: [.command, .shift])
             .disabled(artistId == nil)
         Divider()
-        // Liking needs a YouTube call YTMusicKit doesn't have yet.
-        Button("Like") {}
+        Button(track.map(model.edits.isLiked) == true ? "Unlike" : "Like") { if let track { model.edits.toggleLike(track) } }
             .keyboardShortcut("l")
-            .disabled(true)
+            .disabled(track == nil || !model.isSignedIn)
+        SwiftUI.Menu("Add to playlist") {
+            Button("New playlist…") { if let track { model.newPlaylistSongs = [track] } }
+            if !model.edits.choices.isEmpty { Divider() }
+            ForEach(model.edits.choices) { choice in
+                Button(choice.title) { if let track { model.edits.add([track], to: choice) } }
+            }
+        }
+        .disabled(track == nil || !model.isSignedIn)
+        Button("Remove from playlist") {
+            typingOr(#selector(NSResponder.deleteBackward(_:))) { model.removeSelection?() }
+        }
+        .keyboardShortcut(.delete, modifiers: [])
+        .disabled(model.removeSelection == nil)
     }
 
     @ViewBuilder private var controlItems: some View {
