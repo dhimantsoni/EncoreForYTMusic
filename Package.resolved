@@ -5,8 +5,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/dhimantsoni/PlayerKit.git",
       "state" : {
-        "revision" : "a19180ad01b7874217bd653093ab1f1791dafb11",
-        "version" : "0.4.1"
+        "revision" : "06ac937c61714a19625ca091c27eeaa9d2c82bf2",
+        "version" : "0.6.0"
       }
     },
     {
@@ -23,8 +23,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/dhimantsoni/YTMusicKit.git",
       "state" : {
-        "revision" : "2750596417d7e325e2b94fe379941f722cb2f160",
-        "version" : "0.8.0"
+        "revision" : "5566eaff77b20e9244752ee45204a61b46401d22",
+        "version" : "0.10.0"
       }
     }
   ],

@@ -115,19 +115,29 @@ public final class AppModel {
     public init() {
         let store = SignInStore(folder: Self.supportFolder)
         signIn = store
-        ytmusic = YTMusic(authProvider: { store.auth() })
+        let ytmusic = YTMusic(authProvider: { store.auth() })
+        self.ytmusic = ytmusic
+        // The player JavaScript the native resolver solves YouTube's challenges with.
+        let playerCache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Encore/Player")
         let makeResolver: (Bool) -> any StreamResolver = { high in
             let status = store.status
             let tool = Tools.ytdlp?.url // bundled, updated from Settings, or installed
             let saved = status == .saved ? store.auth().flatMap { auth in
                 store.savedCookiesFile.flatMap { try? YTDLPResolver(auth: auth, cookiesFile: $0, executable: tool) }
             } : nil
-            guard var resolver = saved ?? (try? YTDLPResolver(executable: tool)) else { return MissingToolResolver() }
-            resolver.extraArguments = Tools.runtimeArguments
-            // Safari's own cookies, read by yt-dlp each time, so they're never stale.
-            if status == .safari { resolver.extraArguments += ["--cookies-from-browser", "safari"] }
-            if !high { resolver.format = "140/bestaudio[ext=m4a]/bestaudio" }
-            return resolver
+            var fallback: any StreamResolver = MissingToolResolver()
+            if var resolver = saved ?? (try? YTDLPResolver(executable: tool)) {
+                resolver.extraArguments = Tools.runtimeArguments
+                // Safari's own cookies, read by yt-dlp each time, so they're never stale.
+                if status == .safari { resolver.extraArguments += ["--cookies-from-browser", "safari"] }
+                if !high { resolver.format = "140/bestaudio[ext=m4a]/bestaudio" }
+                fallback = resolver
+            }
+            // Signed in with Premium, Encore asks YouTube for the stream itself; yt-dlp takes
+            // over when it can't (signed out, no Premium, or YouTube changed something).
+            return NativeResolver(ytmusic: ytmusic, fallback: fallback, itags: high ? [141, 140] : [140],
+                                  cacheFolder: playerCache)
         }
         engine = PlayerEngine(streams: StreamCache(resolver: makeResolver(true)), ytmusic: ytmusic)
         lyrics = LyricsStore(ytmusic: ytmusic)
