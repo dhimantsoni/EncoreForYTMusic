@@ -60,6 +60,7 @@ private struct GeneralSettings: View {
 
     var body: some View {
         @Bindable var settings = model.settings
+        @Bindable var updater = model.updater
         Form {
             Picker("Start on", selection: $settings.startsOnLastPage) {
                 Text("Home").tag(false)
@@ -74,6 +75,18 @@ private struct GeneralSettings: View {
                 }
                 Button("Clear") { model.clearRecentSearches() }
                     .disabled(model.recentSearches.isEmpty)
+            }
+            Section("Updates") {
+                Toggle(isOn: $updater.checksAutomatically) {
+                    SettingLabel("Check for updates automatically", "Once a day, including pre-releases.")
+                }
+                LabeledContent("Version") {
+                    HStack {
+                        Text(AppUpdater.version).foregroundStyle(.secondary).textSelection(.enabled)
+                        Button("Check now") { updater.checkForUpdates() }
+                            .disabled(!updater.canCheck)
+                    }
+                }
             }
         }
         .formStyle(.grouped)

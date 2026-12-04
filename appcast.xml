@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel>
+        <title>Encore</title>
+        <link>https://github.com/dhimantsoni/YTMusicClient</link>
+        <description>Encore's releases, newest first.</description>
+        <language>en</language>
+        <item>
+            <title>Encore 0.0.1-alpha</title>
+            <pubDate>Fri, 04 Dec 2026 21:01:58 +0530</pubDate>
+            <sparkle:version>1</sparkle:version>
+            <sparkle:shortVersionString>0.0.1-alpha</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[
+## First alpha
+
+- A native YouTube Music player for the Mac, with no web views.
+- Signs in with Safari's YouTube sign-in.
+- yt-dlp and deno come built in.
+            ]]></description>
+            <enclosure url="https://github.com/dhimantsoni/YTMusicClient/releases/download/0.0.1-alpha/Encore-0.0.1-alpha.dmg" type="application/x-apple-diskimage" sparkle:edSignature="ASDdDBPvNqFEfJB0ne7iTgfILqgtVMvTcwo/ousA6hpcZWFLwmkhYlFRRJj7as9VkRHYEQ/AmGkYwdmQhDwmAQ==" length="81367771"/>
+        </item>
+    </channel>
+</rss>
