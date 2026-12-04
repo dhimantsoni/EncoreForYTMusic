@@ -60,6 +60,8 @@ private struct MenuItems: View {
             .keyboardShortcut("2")
         Button("Liked music") { model.sidebarSelection = .liked }
             .keyboardShortcut("3")
+        Button("History") { model.sidebarSelection = .history }
+            .keyboardShortcut("y")
         Button("Search") { model.isNowPlayingOpen = false; model.searchRequest += 1 }
             .keyboardShortcut("f")
         Button("Back") { model.goBack() }
@@ -97,16 +99,19 @@ private struct MenuItems: View {
         Button(track.map(model.edits.isLiked) == true ? "Unlike" : "Like") { if let track { model.edits.toggleLike(track) } }
             .keyboardShortcut("l")
             .disabled(track == nil || !model.isSignedIn)
+        Button(track.map(model.edits.isDisliked) == true ? "Remove dislike" : "Dislike") { if let track { model.toggleDislike(track) } }
+            .disabled(track == nil || !model.isSignedIn)
         SwiftUI.Menu("Add to playlist") {
-            Button("New playlist…") { if let track { model.newPlaylistSongs = [track] } }
+            Button("New playlist…") { if let track { model.playlistSheet = .new([track]) } }
             if !model.edits.choices.isEmpty { Divider() }
             ForEach(model.edits.choices) { choice in
                 Button(choice.title) { if let track { model.edits.add([track], to: choice) } }
             }
         }
         .disabled(track == nil || !model.isSignedIn)
-        Button("Remove from playlist") {
-            typingOr(#selector(NSResponder.deleteBackward(_:))) { model.removeSelection?() }
+        // The selected songs on your playlist or History (not the playing song).
+        Button(model.removeSelection?.label ?? "Remove from playlist") {
+            typingOr(#selector(NSResponder.deleteBackward(_:))) { model.removeSelection?.action() }
         }
         .keyboardShortcut(.delete, modifiers: [])
         .disabled(model.removeSelection == nil)

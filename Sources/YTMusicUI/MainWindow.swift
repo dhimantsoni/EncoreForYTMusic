@@ -86,9 +86,8 @@ public struct MainWindow: View {
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.86), value: model.isNowPlayingOpen)
-        .sheet(isPresented: Binding(get: { model.newPlaylistSongs != nil },
-                                    set: { if !$0 { model.newPlaylistSongs = nil } })) {
-            NewPlaylistSheet(model: model, songs: model.newPlaylistSongs ?? [])
+        .sheet(item: $model.playlistSheet) { mode in
+            PlaylistSheet(model: model, mode: mode)
         }
         .task {
             await model.load()
@@ -143,6 +142,8 @@ public struct MainWindow: View {
             LibraryPage(model: model, section: .albums, title: "Albums").id("albums")
         case .songs:
             LibraryPage(model: model, section: .songs, title: "Songs").id("songs")
+        case .history:
+            HistoryPage(model: model).id("history")
         case .liked:
             PlaylistPage(model: model, title: "Liked music") { try await model.ytmusic.likedSongs(limit: $0) }
                 .id("liked")
@@ -179,7 +180,7 @@ private struct HidesToolbar: ViewModifier {
 
 enum SidebarItem: Hashable {
     case home, explore
-    case recentlyAdded, artists, albums, songs, liked
+    case recentlyAdded, artists, albums, songs, liked, history
     case playlist(PlaylistSummary)
     /// Opened from cards and links, not listed in the sidebar.
     case album(String), artist(String)
@@ -193,6 +194,7 @@ enum SidebarItem: Hashable {
         case .albums: "Albums"
         case .songs: "Songs"
         case .liked: "Liked music"
+        case .history: "History"
         case .playlist(let p): p.title
         case .album: "Album"
         case .artist: "Artist"
@@ -208,6 +210,7 @@ enum SidebarItem: Hashable {
         case .albums: "square.stack"
         case .songs: "music.note"
         case .liked: "hand.thumbsup"
+        case .history: "clock.arrow.circlepath"
         case .playlist: "music.note.list"
         case .album: "square.stack"
         case .artist: "music.microphone"
@@ -227,6 +230,7 @@ extension SidebarItem {
         case .albums: "albums"
         case .songs: "songs"
         case .liked: "liked"
+        case .history: "history"
         case .playlist(let p): "playlist:" + p.playlistId
         case .album, .artist: nil
         }
@@ -234,7 +238,7 @@ extension SidebarItem {
 
     /// The page for a saved key; playlists wait for the sidebar to load (see AppModel).
     init?(storageKey: String) {
-        let pages: [SidebarItem] = [.home, .explore, .recentlyAdded, .artists, .albums, .songs, .liked]
+        let pages: [SidebarItem] = [.home, .explore, .recentlyAdded, .artists, .albums, .songs, .liked, .history]
         guard let page = pages.first(where: { $0.storageKey == storageKey }) else { return nil }
         self = page
     }
@@ -283,7 +287,7 @@ private struct Sidebar: View {
                 ForEach([SidebarItem.home, .explore], id: \.self, content: row)
             }
             Section("Library") {
-                ForEach([SidebarItem.recentlyAdded, .artists, .albums, .songs, .liked], id: \.self, content: row)
+                ForEach([SidebarItem.recentlyAdded, .artists, .albums, .songs, .liked, .history], id: \.self, content: row)
             }
             if !model.playlists.isEmpty {
                 Section("Playlists") {
