@@ -4,7 +4,7 @@
 <plist version="1.0">
 <dict>
 	<key>SUFeedURL</key>
-	<string>https://raw.githubusercontent.com/dhimantsoni/YTMusicClient/main/appcast.xml</string>
+	<string>https://raw.githubusercontent.com/dhimantsoni/EncoreForYTMusic/main/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>aW6hMEDhPsiXNS3g1709zfcF5UW1tI71y+UB53nmGHM=</string>
 	<key>SUEnableAutomaticChecks</key>

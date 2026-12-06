@@ -78,7 +78,7 @@ enum BetterLyrics {
     /// Better Lyrics asks apps to say who they are.
     private static var userAgent: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        return "Encore/\(version) (https://github.com/dhimantsoni/YTMusicClient)"
+        return "Encore/\(version) (https://github.com/dhimantsoni/EncoreForYTMusic)"
     }
 
     // MARK: API key (Keychain)
