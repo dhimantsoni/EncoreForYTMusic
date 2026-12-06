@@ -26,6 +26,8 @@ public final class AppModel {
     /// Song → Remove… (Delete).
     public var removeSelection: SelectionRemoval?
     public let settings: AppSettings
+    /// The running app's model, for Siri and Shortcuts (App Intents run in the app's process).
+    public private(set) static weak var current: AppModel?
     @ObservationIgnored private var playReporter: PlayReporter?
     /// Encore's own updates (Sparkle).
     public let updater = AppUpdater()
@@ -151,6 +153,7 @@ public final class AppModel {
         let reporter = PlayReporter(engine: engine, ytmusic: ytmusic) { [settings] in settings.addsPlaysToHistory }
         playReporter = reporter
         engine.onTrackChange = { reporter.songStarted($0) }
+        Self.current = self
     }
 
     /// Reopens a saved playlist page once the sidebar's playlists are known.
