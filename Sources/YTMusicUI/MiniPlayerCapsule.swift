@@ -418,8 +418,10 @@ struct VolumeButton: View {
     @Bindable var engine: PlayerEngine
     @State private var open = false
 
+    private var volume: VolumeControl { VolumeControl(engine: engine) }
+
     private var symbol: String {
-        switch engine.volume {
+        switch volume.value {
         case 0: "speaker.slash.fill"
         case ..<0.34: "speaker.wave.1.fill"
         case ..<0.67: "speaker.wave.2.fill"
@@ -433,7 +435,7 @@ struct VolumeButton: View {
             .popover(isPresented: $open, arrowEdge: .top) {
                 HStack(spacing: 10) {
                     Image(systemName: "speaker.fill").foregroundStyle(.secondary)
-                    Slider(value: $engine.volume, in: 0...1).frame(width: 160)
+                    Slider(value: Binding(get: { volume.value }, set: { volume.value = $0 }), in: 0...1).frame(width: 160)
                     Image(systemName: "speaker.wave.3.fill").foregroundStyle(.secondary)
                 }
                 .padding(14)

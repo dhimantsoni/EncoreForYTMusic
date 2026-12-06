@@ -37,9 +37,6 @@ public struct NowPlayingView: View {
     }
 
     private var panelOpen: Bool { isLyricsOpen || isQueueOpen }
-    private let capsuleHeight: CGFloat = 28
-    /// Below the title-bar strip (28pt), so the strip stays free for dragging the window.
-    private let capsuleTop: CGFloat = 36
 
     public var body: some View {
         GeometryReader { g in
@@ -49,7 +46,7 @@ public struct NowPlayingView: View {
             let art = min(max(min(columnWidth * 0.5, g.size.height * 0.46), 180), 520)
 
             HStack(spacing: 0) {
-                NowPlayingColumn(engine: engine, artworkSize: art, edits: edits, model: model)
+                NowPlayingColumn(engine: engine, artworkSize: art, edits: edits, model: model, onClose: onClose)
                     .frame(width: columnWidth)
                 if panelOpen {
                     panel
@@ -59,9 +56,8 @@ public struct NowPlayingView: View {
             }
             .frame(maxHeight: .infinity)
         }
-        .overlay(alignment: .topLeading) { windowControls }
-        .overlay(alignment: .topTrailing) { outputControls }
         .overlay(alignment: .bottomTrailing) { panelToggles }
+        .background { closeShortcut }
         .background { ArtworkBackdrop(track: engine.currentTrack) }
         .environment(\.colorScheme, .dark)
         .animation(.spring(response: 0.45, dampingFraction: 0.86), value: panelOpen)
@@ -69,35 +65,13 @@ public struct NowPlayingView: View {
 
     // MARK: Corners
 
-    /// Top left, under the traffic lights. Esc closes too.
-    private var windowControls: some View {
-        HStack(spacing: 2) {
-            GlassIconButton(symbol: "xmark", help: "Close", action: onClose)
-                .keyboardShortcut(.cancelAction)
-        }
-        .padding(.horizontal, 1)
-        .frame(height: capsuleHeight)
-        .modifier(CapsuleGlass())
-        .padding(.leading, 14)
-        .padding(.top, capsuleTop)
-    }
-
-    private var outputControls: some View {
-        HStack(spacing: 10) {
-            AirPlayButton(player: engine.avPlayer)
-                .frame(width: 18, height: 18)
-                .help("AirPlay")
-            Divider().frame(height: 14)
-            VolumeSlider(value: Double(engine.volume)) { engine.volume = Float($0) }
-                .frame(width: 104)
-            SpeakerIcon(volume: engine.volume)
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 10)
-        .frame(height: capsuleHeight)
-        .modifier(CapsuleGlass())
-        .padding(.trailing, 14)
-        .padding(.top, capsuleTop)
+    /// No close button: Esc, View → Close now playing (⌥⌘P) or clicking the artwork.
+    private var closeShortcut: some View {
+        Button("Close now playing", action: onClose)
+            .keyboardShortcut(.cancelAction)
+            .opacity(0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private var panelToggles: some View {
@@ -146,6 +120,8 @@ struct NowPlayingColumn: View {
     let artworkSize: CGFloat
     var edits: LibraryEdits?
     var model: AppModel?
+    /// Clicking the artwork closes the view (clicking the capsule's opens it).
+    var onClose: () -> Void = {}
 
     @State private var barHover = false
     @State private var dragFraction: Double?
@@ -165,6 +141,9 @@ struct NowPlayingColumn: View {
                 .scaleEffect(playing ? 1 : 0.78)
                 .animation(.spring(response: 0.5, dampingFraction: 0.72), value: playing)
                 .frame(width: artworkSize, height: artworkSize)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onClose)
+                .help("Close now playing")
                 .padding(.bottom, 22)
 
             titleRow
@@ -184,6 +163,9 @@ struct NowPlayingColumn: View {
                 .padding(.bottom, 12)
 
             transport
+                .padding(.bottom, 22)
+
+            volume
         }
         .frame(width: artworkSize)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -202,8 +184,11 @@ struct NowPlayingColumn: View {
             .layoutPriority(-1)
 
             if let edits {
-                HeartButton(track: engine.currentTrack, edits: edits, size: 11, circled: true)
+                HeartButton(track: engine.currentTrack, edits: edits, size: 15)
             }
+            AirPlayButton(player: engine.avPlayer)
+                .frame(width: 22, height: 22)
+                .help("AirPlay")
             moreMenu
         }
     }
@@ -220,9 +205,9 @@ struct NowPlayingColumn: View {
             if let track = engine.currentTrack { PlayingSongMenuItems(track: track, engine: engine, model: model) }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 15, weight: .semibold))
                 .frame(width: 24, height: 24)
-                .background(.white.opacity(0.14), in: Circle())
+                .contentShape(Rectangle())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -287,6 +272,21 @@ struct NowPlayingColumn: View {
             .overlay(alignment: .bottom) { activeDot(engine.repeatMode != .off) }
         }
         .disabled(engine.currentTrack == nil)
+    }
+
+    /// As wide as the progress bar, quiet speaker to loud (as Apple Music).
+    private var volume: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "speaker.fill")
+                .font(.system(size: 11))
+                .onTapGesture { VolumeControl(engine: engine).value = 0 }
+            VolumeSlider(value: Double(VolumeControl(engine: engine).value)) { VolumeControl(engine: engine).value = Float($0) }
+            Image(systemName: "speaker.wave.3.fill")
+                .font(.system(size: 11))
+                .onTapGesture { VolumeControl(engine: engine).value = 1 }
+        }
+        .foregroundStyle(.secondary)
+        .help("Volume")
     }
 
     /// Shuffle and repeat are white here (the background is already coloured), with a dot when on.
