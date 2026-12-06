@@ -45,7 +45,7 @@ public struct MainWindow: View {
                         MiniPlayerCapsule(engine: model.engine, isLyricsOpen: $model.isLyricsOpen,
                                           isQueueOpen: $model.isQueueOpen, onExpand: openNowPlaying,
                                           onPanel: { model.togglePanel(lyrics: $0) },
-                                          edits: model.isSignedIn ? model.edits : nil)
+                                          edits: model.isSignedIn ? model.edits : nil, model: model)
                             .padding(.horizontal, 24)
                             .padding(.bottom, 18)
                         // "Added to …" and other notices, just above the capsule.
@@ -80,7 +80,7 @@ public struct MainWindow: View {
                 // Grows up out of the capsule at the bottom of the window.
                 NowPlayingView(engine: model.engine, lyrics: model.lyrics, edits: model.isSignedIn ? model.edits : nil,
                                isLyricsOpen: $model.isLyricsOpen,
-                               isQueueOpen: $model.isQueueOpen) { model.isNowPlayingOpen = false }
+                               isQueueOpen: $model.isQueueOpen, model: model) { model.isNowPlayingOpen = false }
                     .ignoresSafeArea()
                     .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
             }

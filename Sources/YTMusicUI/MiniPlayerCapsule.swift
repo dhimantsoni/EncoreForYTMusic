@@ -13,8 +13,8 @@ import YTMusicKit
 /// The floating capsule player (see DESIGN.md → Capsule layout / Progress / Accent).
 ///
 /// Transport on the left, artwork + title + progress hairline in the middle, and
-/// more / lyrics / queue / AirPlay / volume on the right. Clicking the capsule's
-/// background calls `onExpand` (the full now-playing view).
+/// more / lyrics / queue / AirPlay / volume on the right. Clicking the artwork calls
+/// `onExpand` (the full now-playing view); the rest of the capsule doesn't.
 public struct MiniPlayerCapsule: View {
     let engine: PlayerEngine
     @Binding var isLyricsOpen: Bool
@@ -24,14 +24,17 @@ public struct MiniPlayerCapsule: View {
     var onPanel: (Bool) -> Void
     /// Likes (the heart after the title); nil hides the heart.
     var edits: LibraryEdits?
+    /// For the "…" menu's Add to playlist, Dislike and Go to; nil leaves Start radio and the link.
+    var model: AppModel?
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var artworkAccent: NSColor?
 
     public init(engine: PlayerEngine, isLyricsOpen: Binding<Bool>, isQueueOpen: Binding<Bool>,
                 onExpand: @escaping () -> Void = {}, onPanel: @escaping (Bool) -> Void = { _ in },
-                edits: LibraryEdits? = nil) {
+                edits: LibraryEdits? = nil, model: AppModel? = nil) {
         self.edits = edits
+        self.model = model
         self.engine = engine
         _isLyricsOpen = isLyricsOpen
         _isQueueOpen = isQueueOpen
@@ -57,8 +60,6 @@ public struct MiniPlayerCapsule: View {
         .padding(.trailing, 17)
         .frame(height: 58)
         .fixedSize(horizontal: true, vertical: false)
-        .contentShape(Capsule())
-        .onTapGesture { if engine.currentTrack != nil { onExpand() } }
         .modifier(CapsuleGlass())
         .animation(.easeInOut(duration: 0.35), value: artworkAccent)
         .task(id: engine.currentTrack?.videoId) {
@@ -100,7 +101,7 @@ public struct MiniPlayerCapsule: View {
     // MARK: Middle
 
     private var nowPlaying: some View {
-        NowPlayingBlock(engine: engine, edits: edits, onExpand: onExpand)
+        NowPlayingBlock(engine: engine, edits: edits, model: model, onExpand: onExpand)
     }
 
     // MARK: Right
@@ -280,6 +281,7 @@ public struct ArtworkView: View {
 struct NowPlayingBlock: View {
     let engine: PlayerEngine
     var edits: LibraryEdits?
+    var model: AppModel?
     let onExpand: () -> Void
 
     @State private var barHover = false
@@ -365,15 +367,7 @@ struct NowPlayingBlock: View {
 
     private var moreMenu: some View {
         Menu {
-            Button("Start radio") {
-                guard let t = engine.currentTrack else { return }
-                Task { try? await engine.playRadio(for: t) }
-            }
-            Button("Copy song link") {
-                guard let t = engine.currentTrack else { return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString("https://music.youtube.com/watch?v=\(t.videoId)", forType: .string)
-            }
+            if let track = engine.currentTrack { PlayingSongMenuItems(track: track, engine: engine, model: model) }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium))
         }

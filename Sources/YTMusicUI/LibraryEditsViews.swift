@@ -92,7 +92,7 @@ struct SongMenuItems: View {
         if !many, let track = tracks.first {
             Button(edits.isLiked(track) ? "Unlike" : "Like") { edits.toggleLike(track) }
                 .disabled(!model.isSignedIn)
-            Button(edits.isDisliked(track) ? "Remove dislike" : "Dislike") { model.toggleDislike(track) }
+            Button(edits.isDisliked(track) ? "Undo dislike" : "Dislike") { model.toggleDislike(track) }
                 .disabled(!model.isSignedIn)
         }
         AddToPlaylistMenu(title: many ? "Add \(tracks.count) songs to playlist" : "Add to playlist",
@@ -111,6 +111,44 @@ struct SongMenuItems: View {
     }
 
     private func go(_ item: SidebarItem) {
+        model.isNowPlayingOpen = false
+        model.open(item)
+    }
+}
+
+/// The "…" menu of the song that's playing (the capsule and the now-playing view). Like is
+/// the heart beside it; Dislike here, "Undo dislike" once disliked (one rating per song, so
+/// liking takes a dislike back and disliking a like). Without `model` (CapsuleLab) only
+/// what needs no sign-in.
+struct PlayingSongMenuItems: View {
+    let track: Track
+    let engine: PlayerEngine
+    var model: AppModel?
+
+    private var link: URL { URL(string: "https://music.youtube.com/watch?v=\(track.videoId)")! }
+    private var artistId: String? { track.artists.first { $0.id?.hasPrefix("UC") == true }?.id }
+
+    var body: some View {
+        Button("Start radio") { Task { try? await engine.playRadio(for: track) } }
+        if let model {
+            AddToPlaylistMenu(title: "Add to playlist", tracks: [track], model: model)
+            Button(model.edits.isDisliked(track) ? "Undo dislike" : "Dislike") { model.toggleDislike(track) }
+                .disabled(!model.isSignedIn)
+            Divider()
+            Button("Go to album") { if let id = track.album?.id { go(.album(id), model) } }
+                .disabled(track.album?.id == nil)
+            Button("Go to artist") { if let artistId { go(.artist(artistId), model) } }
+                .disabled(artistId == nil)
+        }
+        Divider()
+        Button("Copy song link") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(link.absoluteString, forType: .string)
+        }
+        ShareLink("Share…", item: link, subject: Text(track.title), message: Text("\(track.title) — \(track.artistLine)"))
+    }
+
+    private func go(_ item: SidebarItem, _ model: AppModel) {
         model.isNowPlayingOpen = false
         model.open(item)
     }

@@ -20,13 +20,15 @@ public struct NowPlayingView: View {
     @Bindable var engine: PlayerEngine
     let lyrics: LyricsStore?
     let edits: LibraryEdits?
+    var model: AppModel?
     @Binding var isLyricsOpen: Bool
     @Binding var isQueueOpen: Bool
     var onClose: () -> Void
 
     public init(engine: PlayerEngine, lyrics: LyricsStore?, edits: LibraryEdits? = nil, isLyricsOpen: Binding<Bool>,
-                isQueueOpen: Binding<Bool>, onClose: @escaping () -> Void) {
+                isQueueOpen: Binding<Bool>, model: AppModel? = nil, onClose: @escaping () -> Void) {
         self.engine = engine
+        self.model = model
         self.lyrics = lyrics
         self.edits = edits
         _isLyricsOpen = isLyricsOpen
@@ -47,7 +49,7 @@ public struct NowPlayingView: View {
             let art = min(max(min(columnWidth * 0.5, g.size.height * 0.46), 180), 520)
 
             HStack(spacing: 0) {
-                NowPlayingColumn(engine: engine, artworkSize: art, edits: edits)
+                NowPlayingColumn(engine: engine, artworkSize: art, edits: edits, model: model)
                     .frame(width: columnWidth)
                 if panelOpen {
                     panel
@@ -143,6 +145,7 @@ struct NowPlayingColumn: View {
     @Bindable var engine: PlayerEngine
     let artworkSize: CGFloat
     var edits: LibraryEdits?
+    var model: AppModel?
 
     @State private var barHover = false
     @State private var dragFraction: Double?
@@ -214,15 +217,7 @@ struct NowPlayingColumn: View {
 
     private var moreMenu: some View {
         Menu {
-            Button("Start radio") {
-                guard let t = engine.currentTrack else { return }
-                Task { try? await engine.playRadio(for: t) }
-            }
-            Button("Copy song link") {
-                guard let t = engine.currentTrack else { return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString("https://music.youtube.com/watch?v=\(t.videoId)", forType: .string)
-            }
+            if let track = engine.currentTrack { PlayingSongMenuItems(track: track, engine: engine, model: model) }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 11, weight: .bold))
