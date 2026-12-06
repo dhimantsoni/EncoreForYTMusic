@@ -134,9 +134,9 @@ private struct MenuItems: View {
             .keyboardShortcut("l", modifiers: [.command, .option])
             .disabled(track == nil)
         Divider()
-        Button("Increase volume") { typingOr(#selector(NSResponder.moveToBeginningOfDocument(_:))) { engine.volume = min(1, engine.volume + Float(model.settings.volumeStep)) } }
+        Button("Increase volume") { typingOr(#selector(NSResponder.moveToBeginningOfDocument(_:))) { let v = VolumeControl(engine: engine); v.value = min(1, v.value + Float(model.settings.volumeStep)) } }
             .keyboardShortcut(.upArrow)
-        Button("Decrease volume") { typingOr(#selector(NSResponder.moveToEndOfDocument(_:))) { engine.volume = max(0, engine.volume - Float(model.settings.volumeStep)) } }
+        Button("Decrease volume") { typingOr(#selector(NSResponder.moveToEndOfDocument(_:))) { let v = VolumeControl(engine: engine); v.value = max(0, v.value - Float(model.settings.volumeStep)) } }
             .keyboardShortcut(.downArrow)
         Divider()
         Toggle("Shuffle", isOn: Binding(get: { engine.isShuffled }, set: { engine.setShuffle($0) }))
