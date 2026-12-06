@@ -55,7 +55,8 @@ struct PlaylistPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let playlist {
-                        CollectionHeader(thumbnails: playlist.thumbnails, title: playlist.title,
+                        CollectionHeader(thumbnails: playlist.thumbnails, cover: isLikedMusic ? AnyView(LikedMusicCover(size: 220)) : nil,
+                                         title: playlist.title,
                                          owner: playlist.authors.map(\.name).joined(separator: ", "),
                                          onOwner: ownerAction(playlist),
                                          details: [playlist.subtitle, playlist.secondSubtitle].compactMap { $0 }.joined(separator: " • "),
@@ -185,7 +186,8 @@ struct PlaylistPage: View {
             let first = try await load(Self.firstPage)
             playlist = first
             tracks = first.tracks
-            tint = await ArtworkLoader.shared.accent(for: first.thumbnails)
+            // Liked music takes the heart's red, as its cover does.
+            tint = first.playlistId == "LM" ? NSColor(HeartButton.red) : await ArtworkLoader.shared.accent(for: first.thumbnails)
             var token = first.continuation
             while let t = token, !Task.isCancelled {
                 guard let page = try? await model.ytmusic.playlistMore(continuation: t) else { break }
@@ -274,10 +276,30 @@ struct PlaylistPage: View {
 
 // MARK: - Header
 
+/// Liked music's cover: a white heart on the like button's red, instead of YouTube's
+/// thumbs up, so likes look the same everywhere in Encore.
+struct LikedMusicCover: View {
+    let size: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.045, style: .continuous)
+            .fill(LinearGradient(colors: [HeartButton.red, Color(red: 0.78, green: 0.1, blue: 0.32)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: size, height: size)
+    }
+}
+
 /// The large header of a playlist or album: cover, title, owner in the accent (a link
 /// when it's an artist), details, description, and Play / Shuffle / "…".
 struct CollectionHeader: View {
     let thumbnails: [Thumbnail]
+    /// Drawn instead of YouTube's cover (Liked music's heart).
+    var cover: AnyView? = nil
     let title: String
     let owner: String
     var onOwner: (() -> Void)?
@@ -296,7 +318,9 @@ struct CollectionHeader: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 24) {
-            ThumbnailView(thumbnails: thumbnails, size: 220, cornerRadius: 10)
+            Group {
+                if let cover { cover } else { ThumbnailView(thumbnails: thumbnails, size: 220, cornerRadius: 10) }
+            }
                 .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
 
             VStack(alignment: .leading, spacing: 0) {
