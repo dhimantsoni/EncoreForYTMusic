@@ -99,7 +99,7 @@ private struct MenuItems: View {
         Button(track.map(model.edits.isLiked) == true ? "Unlike" : "Like") { if let track { model.edits.toggleLike(track) } }
             .keyboardShortcut("l")
             .disabled(track == nil || !model.isSignedIn)
-        Button(track.map(model.edits.isDisliked) == true ? "Remove dislike" : "Dislike") { if let track { model.toggleDislike(track) } }
+        Button(track.map(model.edits.isDisliked) == true ? "Undo dislike" : "Dislike") { if let track { model.toggleDislike(track) } }
             .disabled(track == nil || !model.isSignedIn)
         SwiftUI.Menu("Add to playlist") {
             Button("New playlist…") { if let track { model.playlistSheet = .new([track]) } }
