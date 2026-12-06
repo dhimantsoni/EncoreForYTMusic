@@ -1,4 +1,4 @@
-# YTMusicClient
+# EncoreForYTMusic
 
 Native macOS YouTube Music client (personal use), SwiftUI, no WebView.
 
@@ -6,7 +6,7 @@ Native macOS YouTube Music client (personal use), SwiftUI, no WebView.
 |---|---|
 | [YTMusicKit](https://github.com/dhimantsoni/YTMusicKit) | InnerTube API client (search, library, playlists, queue, lyrics) |
 | [PlayerKit](https://github.com/dhimantsoni/PlayerKit) | stream resolving (native, yt-dlp as fallback), cache, AVQueuePlayer engine, Now Playing |
-| YTMusicClient (this) | the app (phase 4), plus the `ytm-cli` dev tool and the phase 1 spike |
+| EncoreForYTMusic (this) | the app (phase 4), plus the `ytm-cli` dev tool and the phase 1 spike |
 
 YTMusicKit and PlayerKit are pulled in as Swift packages from GitHub by version tag.
 
@@ -49,7 +49,7 @@ Proves: yt-dlp resolves an audio URL -> AVPlayer plays it natively (no WebView).
 
 ```bash
 brew install yt-dlp          # once
-cd ~/Developer/YTMusicClient
+cd ~/Developer/EncoreForYTMusic
 swift run ytm-spike dQw4w9WgXcQ --no-play                 # just test URL resolving
 swift run ytm-spike dQw4w9WgXcQ                           # resolve + play 20s
 swift run ytm-spike <videoId> --browser safari            # with your Premium cookies

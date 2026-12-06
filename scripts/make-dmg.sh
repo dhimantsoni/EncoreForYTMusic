@@ -122,6 +122,6 @@ ENCLOSURE=$("$SIGN_UPDATE" --account encore "$DMG")
 NOTES="${NOTES:-notes/$RELEASE.md}"
 python3 -I scripts/appcast.py "${APPCAST:-appcast.xml}" \
     --build "$BUILD_NUMBER" --release "$RELEASE" --minimum-system "$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$APP/Contents/Info.plist")" \
-    --url "${DOWNLOAD_URL:-https://github.com/dhimantsoni/YTMusicClient/releases/download/$RELEASE/}$(basename "$DMG")" \
+    --url "${DOWNLOAD_URL:-https://github.com/dhimantsoni/EncoreForYTMusic/releases/download/$RELEASE/}$(basename "$DMG")" \
     --enclosure "$ENCLOSURE" --notes "$NOTES"
 echo "✓ ${APPCAST:-appcast.xml}: $RELEASE (build $BUILD_NUMBER). Publish the GitHub release first, then merge this."
