@@ -209,7 +209,7 @@ enum SidebarItem: Hashable {
         case .artists: "music.microphone"
         case .albums: "square.stack"
         case .songs: "music.note"
-        case .liked: "hand.thumbsup"
+        case .liked: "heart"
         case .history: "clock.arrow.circlepath"
         case .playlist: "music.note.list"
         case .album: "square.stack"
