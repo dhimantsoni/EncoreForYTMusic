@@ -280,6 +280,7 @@ private struct SignedOutPage: View {
 private struct Sidebar: View {
     let model: AppModel
     @Binding var selection: SidebarItem?
+    @State private var deleting: PlaylistSummary?
 
     var body: some View {
         List(selection: $selection) {
@@ -298,11 +299,19 @@ private struct Sidebar: View {
                             ThumbnailView(thumbnails: p.thumbnails, size: 18, cornerRadius: 3)
                         }
                         .tag(SidebarItem.playlist(p))
+                        .contextMenu { SidebarPlaylistMenu(model: model, playlist: p) { deleting = $0 } }
                     }
                 }
             }
         }
         .listStyle(.sidebar)
+        .alert("Delete \u{201C}\(deleting?.title ?? "")\u{201D}?", isPresented: Binding(
+            get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Delete", role: .destructive) { delete() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It's removed from YouTube Music everywhere. This can't be undone.")
+        }
         .safeAreaInset(edge: .bottom) {
             if !model.isSignedIn {
                 Button { selection = .recentlyAdded } label: {
@@ -315,9 +324,25 @@ private struct Sidebar: View {
         }
     }
 
-    private func row(_ item: SidebarItem) -> some View {
-        Label(item.title, systemImage: item.symbol)
-            .tag(item)
+    @ViewBuilder private func row(_ item: SidebarItem) -> some View {
+        if item == .liked {
+            Label(item.title, systemImage: item.symbol)
+                .tag(item)
+                .contextMenu { SidebarPlaylistMenu(model: model, playlist: nil) }
+        } else {
+            Label(item.title, systemImage: item.symbol)
+                .tag(item)
+        }
+    }
+
+    /// Deletes the playlist confirmed in the alert; leaves its page if it's open.
+    private func delete() {
+        guard let playlist = deleting else { return }
+        deleting = nil
+        Task {
+            guard (try? await model.edits.deletePlaylist(playlist.playlistId, title: playlist.title)) != nil else { return }
+            if selection == .playlist(playlist) { selection = .home }
+        }
     }
 }
 
