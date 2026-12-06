@@ -90,6 +90,7 @@ public struct MainWindow: View {
             PlaylistSheet(model: model, mode: mode)
         }
         .task {
+            SpaceToPlay.install { [engine = model.engine] in engine.togglePlayPause() }
             await model.load()
             #if DEBUG
             if let q = ProcessInfo.processInfo.environment["YTM_SEARCH"] { search = q }
