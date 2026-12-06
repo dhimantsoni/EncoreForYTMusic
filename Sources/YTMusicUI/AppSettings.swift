@@ -26,6 +26,8 @@ public final class AppSettings {
     public var showsExplicit: Bool { didSet { defaults.set(showsExplicit, forKey: Key.showsExplicit) } }
     /// When off, searches aren't remembered.
     public var keepsRecentSearches: Bool { didSet { defaults.set(keepsRecentSearches, forKey: Key.keepsRecentSearches) } }
+    /// Report songs played in Encore to YouTube (your history and recommendations).
+    public var addsPlaysToHistory: Bool { didSet { defaults.set(addsPlaysToHistory, forKey: Key.addsPlaysToHistory) } }
 
     // MARK: Playback
 
@@ -79,6 +81,7 @@ public final class AppSettings {
     enum Key {
         static let startsOnLastPage = "startsOnLastPage", lastPage = "lastPage"
         static let showsExplicit = "showsExplicit", keepsRecentSearches = "keepsRecentSearches"
+        static let addsPlaysToHistory = "addsPlaysToHistory"
         static let highQuality = "highQuality", autoplay = "autoplay", prefersSongs = "prefersSongs"
         static let volumeStep = "volumeStep"
         static let crossfades = "crossfades", crossfadeSeconds = "crossfadeSeconds"
@@ -90,7 +93,7 @@ public final class AppSettings {
         self.engine = engine
         self.makeResolver = makeResolver
         defaults.register(defaults: [
-            Key.startsOnLastPage: false, Key.showsExplicit: true, Key.keepsRecentSearches: true,
+            Key.startsOnLastPage: false, Key.showsExplicit: true, Key.keepsRecentSearches: true, Key.addsPlaysToHistory: true,
             Key.highQuality: true, Key.autoplay: true, Key.prefersSongs: false, Key.volumeStep: 0.1,
             Key.crossfades: false, Key.crossfadeSeconds: 6.0, Key.keepsAlbumsGapless: true, Key.crossfadesOnSkip: false,
             Key.wordByWordLyrics: false,
@@ -98,6 +101,7 @@ public final class AppSettings {
         startsOnLastPage = defaults.bool(forKey: Key.startsOnLastPage)
         showsExplicit = defaults.bool(forKey: Key.showsExplicit)
         keepsRecentSearches = defaults.bool(forKey: Key.keepsRecentSearches)
+        addsPlaysToHistory = defaults.bool(forKey: Key.addsPlaysToHistory)
         highQuality = defaults.bool(forKey: Key.highQuality)
         prefersSongs = defaults.bool(forKey: Key.prefersSongs)
         volumeStep = defaults.double(forKey: Key.volumeStep)

@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "YTMusicUI", targets: ["YTMusicUI"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/dhimantsoni/YTMusicKit.git", from: "0.10.0"),
+        .package(url: "https://github.com/dhimantsoni/YTMusicKit.git", from: "0.11.0"),
         .package(url: "https://github.com/dhimantsoni/PlayerKit.git", from: "0.6.0"),
         // App updates (Encore → Check for Updates…), signed and installed in place.
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0"),
