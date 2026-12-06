@@ -54,4 +54,3 @@ small steps; each step is agreed here before it's built.
 
 ## Open
 - Typography, spacing scale, materials, corner radii, iconography.
-- Songs played in Encore don't reach YouTube Music's History yet (Encore doesn't report plays).
