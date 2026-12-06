@@ -26,6 +26,7 @@ public final class AppModel {
     /// Song → Remove… (Delete).
     public var removeSelection: SelectionRemoval?
     public let settings: AppSettings
+    @ObservationIgnored private var playReporter: PlayReporter?
     /// Encore's own updates (Sparkle).
     public let updater = AppUpdater()
     /// Where the sign-in comes from (Safari, or one saved by ytm-cli).
@@ -147,6 +148,9 @@ public final class AppModel {
             selection = item
         }
         edits.onPlaylistsChanged = { [weak self] isCurrent in Task { await self?.reloadPlaylists(until: isCurrent) } }
+        let reporter = PlayReporter(engine: engine, ytmusic: ytmusic) { [settings] in settings.addsPlaysToHistory }
+        playReporter = reporter
+        engine.onTrackChange = { reporter.songStarted($0) }
     }
 
     /// Reopens a saved playlist page once the sidebar's playlists are known.

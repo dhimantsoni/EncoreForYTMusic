@@ -76,6 +76,10 @@ private struct GeneralSettings: View {
                 Button("Clear") { model.clearRecentSearches() }
                     .disabled(model.recentSearches.isEmpty)
             }
+            Toggle(isOn: $settings.addsPlaysToHistory) {
+                SettingLabel("Add songs you play to your YouTube history",
+                             "After 10 seconds of a song. YouTube uses your history for Home and your mixes.")
+            }
             Section("Updates") {
                 Toggle(isOn: $updater.checksAutomatically) {
                     SettingLabel("Check for updates automatically", "Once a day, including pre-releases.")
