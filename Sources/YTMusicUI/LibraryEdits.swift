@@ -151,6 +151,9 @@ public final class LibraryEdits {
         }
     }
 
+    /// A playlist's songs changed outside these edits (Siri): its page reloads.
+    func playlistChanged(_ playlistId: String) { revisions[playlistId, default: 0] += 1 }
+
     /// Makes a playlist with `tracks` in it.
     public func create(title: String, description: String, privacy: PlaylistPrivacy, with tracks: [Track]) {
         Task {
