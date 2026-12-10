@@ -219,11 +219,24 @@ struct SoundSettings: View {
                     }
                     EQBands(gains: $settings.equalizer.gains)
                     LabeledContent {
-                        HStack {
-                            Slider(value: $settings.equalizer.preamp, in: -12...12, step: 0.5)
-                                .frame(width: 180)
-                            Text(dB(settings.equalizer.preamp)).monospacedDigit().foregroundStyle(.secondary)
-                                .frame(width: 52, alignment: .trailing)
+                        HStack(spacing: 12) {
+                            // Whole dB without a step, so macOS draws no row of tick marks.
+                            Slider(value: Binding(get: { settings.equalizer.preamp },
+                                                  set: { settings.equalizer.preamp = $0.rounded() }),
+                                   in: Equalizer.range) {
+                                EmptyView()
+                            } minimumValueLabel: {
+                                Text("−12").font(.caption).foregroundStyle(.secondary)
+                            } maximumValueLabel: {
+                                Text("+12").font(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(width: 200)
+                            Text(dB(settings.equalizer.preamp))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .frame(minWidth: 52, alignment: .trailing)
                         }
                     } label: {
                         SettingLabel("Preamp", "Lower it if boosted bands distort.")
@@ -277,7 +290,7 @@ struct SoundSettings: View {
         }
     }
 
-    private func dB(_ v: Float) -> String { v == 0 ? "0 dB" : String(format: "%+.1f dB", v) }
+    private func dB(_ v: Float) -> String { v == 0 ? "0 dB" : String(format: "%+.0f dB", v) }
 }
 
 /// Ten vertical sliders, one per band, with the gain above and the frequency below.
