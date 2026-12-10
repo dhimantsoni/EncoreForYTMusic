@@ -97,7 +97,7 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPage()
         .onChange(of: settings.keepsRecentSearches) { _, keep in if !keep { model.clearRecentSearches() } }
     }
 }
@@ -219,7 +219,7 @@ private struct PlaybackSettings: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPage()
         .onAppear {
             savedKey = BetterLyrics.apiKey ?? ""
             apiKey = savedKey
@@ -274,7 +274,7 @@ private struct AccountSettings: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPage()
         .task(id: model.signInChanges) { await check() }
         .confirmationDialog("Sign out of YouTube Music in Encore?", isPresented: $confirmsSignOut) {
             Button("Sign out", role: .destructive) { model.signOut() }
@@ -396,7 +396,7 @@ private struct StorageSettings: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPage()
         .task {
             await refreshStreams()
             await refreshTool()
@@ -477,5 +477,14 @@ private struct StorageSettings: View {
         } catch {
             update = .failed(error.localizedDescription)
         }
+    }
+}
+
+extension View {
+    /// A Settings tab as tall as its content, but never taller than the screen: longer
+    /// tabs scroll instead of running off the bottom.
+    func settingsPage() -> some View {
+        let screen = NSScreen.main?.visibleFrame.height ?? 800
+        return frame(maxHeight: screen - 140).fixedSize(horizontal: false, vertical: true)
     }
 }

@@ -142,6 +142,7 @@ struct LayoutSettings: View {
             }
         }
         .formStyle(.grouped)
+        .settingsPage()
     }
 
     private func shown(_ entry: SidebarLayout.Entry) -> Binding<Bool> {
