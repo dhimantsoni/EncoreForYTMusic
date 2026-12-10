@@ -36,6 +36,9 @@ public struct SettingsView: View {
             SoundSettings(settings: model.settings, timer: model.sleepTimer)
                 .tabItem { Label("Sound", systemImage: "slider.vertical.3") }
                 .tag("sound")
+            ProfileSettings(profiles: model.profiles)
+                .tabItem { Label("Profiles", systemImage: "person.2.crop.square.stack") }
+                .tag("profiles")
             ShortcutSettings(shortcuts: model.shortcuts)
                 .tabItem { Label("Shortcuts", systemImage: "keyboard") }
                 .tag("shortcuts")

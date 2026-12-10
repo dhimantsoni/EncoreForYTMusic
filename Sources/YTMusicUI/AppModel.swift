@@ -35,6 +35,8 @@ public final class AppModel {
     @ObservationIgnored public private(set) lazy var sleepTimer = SleepTimer(engine: engine) { [weak self] in
         self?.settings.sleepFadesOut ?? true
     }
+    /// Profiles (Settings → Profiles): switching re-reads the settings and the theme.
+    public let profiles = ProfileStore()
     /// Your keyboard shortcuts (Settings → Shortcuts).
     public let shortcuts = ShortcutStore()
     @ObservationIgnored private var hotKeys: GlobalHotKeys?
@@ -198,6 +200,10 @@ public final class AppModel {
         playbackBehaviour = behaviour
         discord = DiscordPresence(engine: engine)
         let settings = settings, sleepTimer = sleepTimer
+        profiles.reloadAll = { [weak self] in
+            self?.settings.reload()
+            self?.themes.reload()
+        }
         engine.onTrackChange = {
             reporter.songStarted($0); behaviour.songChanged($0)
             settings.applySpeed(); sleepTimer.songChanged()

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Merged into Encore's generated Info.plist: Sparkle app updates (DESIGN.md → App updates) and
-     .encoretheme files (DESIGN.md → Appearance). -->
+     .encoretheme files (DESIGN.md → Appearance), .encoresettings files (DESIGN.md → Profiles). -->
 <plist version="1.0">
 <dict>
 	<key>SUFeedURL</key>
@@ -30,6 +30,23 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>encoretheme</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.dhimantsoni.encore.settings</string>
+			<key>UTTypeDescription</key>
+			<string>Encore Settings</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>com.apple.property-list</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>encoresettings</string>
 				</array>
 			</dict>
 		</dict>

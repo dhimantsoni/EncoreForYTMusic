@@ -166,6 +166,14 @@ public struct MainWindow: View {
             if debugPage == "explore" { model.selection = .explore }
             else if let page = AppModel.debugPage { model.selection = .playlist(page) }
             if ProcessInfo.processInfo.environment["YTM_MINI"] != nil { openWindow(id: "mini") } // opens the mini player
+            if let path = ProcessInfo.processInfo.environment["YTM_EXPORT"] { // writes a settings file
+                do { try SettingsTransfer.export(to: URL(fileURLWithPath: path)); print("export: ok") } catch { print("export: \(error)") }
+                fflush(stdout)
+            }
+            if let name = ProcessInfo.processInfo.environment["YTM_PROFILE"] { // switches to a profile by name
+                model.profiles.switchTo(named: name)
+                print("profile: now \(model.profiles.current?.name ?? "-"), theme \(model.themes.baseName), background \(model.themes.theme.background), eq \(model.settings.equalizer.isOn ? model.settings.eqPresetName : "off"), crossfade \(model.settings.crossfades)"); fflush(stdout)
+            }
             if let tab = ProcessInfo.processInfo.environment["YTM_SETTINGS"] { // general | playback | account | storage
                 UserDefaults.standard.set(tab, forKey: "settingsTab")
                 openSettings()
