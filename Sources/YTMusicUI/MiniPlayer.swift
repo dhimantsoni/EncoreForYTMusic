@@ -45,9 +45,13 @@ public struct MiniPlayerView: View {
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 16)
-        .ignoresSafeArea(.container, edges: .top)
+        // Up into the hidden title bar's space (its height would otherwise be added
+        // to the window as an empty band at the bottom).
+        .padding(.top, -28)
         .frame(width: isArtwork ? 288 : 360)
         .fixedSize(horizontal: false, vertical: true)
+        // The song's artwork, blurred and drifting, edge to edge, as in Now playing.
+        .background { ArtworkBackdrop(track: track).ignoresSafeArea() }
         .contextMenu { MiniPlayerChoices(settings: settings) }
         .themed(model.themes.theme)
         .preferredColorScheme(.dark)
@@ -89,7 +93,7 @@ public struct MiniPlayerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 FadingText(track?.title ?? "Not playing").themeFont(14, .semibold)
                 FadingText(track?.artistLine ?? " ").themeFont(12)
-                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                    .foregroundStyle(.white.opacity(0.7))
             }
             Spacer(minLength: 0)
             if let track {
@@ -137,8 +141,9 @@ public struct MiniPlayerView: View {
 
     private var progress: some View {
         HStack(spacing: 8) {
+            // Times sit flush with the edges, lined up with the artwork and buttons.
             Text(ProgressBar.format(fraction * (engine.duration ?? 0)))
-                .frame(width: 36, alignment: .trailing)
+                .frame(width: 36, alignment: .leading)
             ProgressBar(fraction: fraction, thick: dragFraction != nil,
                         onDrag: { if engine.duration != nil { dragFraction = $0 } },
                         onEnd: {
@@ -147,10 +152,10 @@ public struct MiniPlayerView: View {
                         })
                 .disabled(track == nil)
             Text("\u{2013}" + ProgressBar.format(max((engine.duration ?? 0) * (1 - fraction), 0)))
-                .frame(width: 36, alignment: .leading)
+                .frame(width: 36, alignment: .trailing)
         }
         .themeFont(11).monospacedDigit()
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.white.opacity(0.7))
     }
 
     private var fraction: Double {
@@ -245,6 +250,8 @@ public struct MiniPlayerView: View {
             // The panel keeps room above the first line so it can sit near the middle;
             // pulled up here so the lyrics start right under the controls.
             .padding(.top, -90)
+            // The panel's own side margin, taken back so lines start at the same edge.
+            .padding(.horizontal, -12)
             .frame(height: 220)
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
