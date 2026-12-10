@@ -372,6 +372,21 @@ struct CardView: View {
         .onHover { hovering = $0 }
         .onTapGesture(perform: open)
         .help(card.title)
+        .contextMenu { sidebarMenu }
+    }
+
+    /// Albums and artists can be added to the sidebar (Your albums, Your artists).
+    @ViewBuilder private var sidebarMenu: some View {
+        switch card.action {
+        case .album(let id):
+            let shortcut = SidebarLayout.Shortcut(browseId: id, title: card.title, thumbnails: card.thumbnails)
+            Button(model.sidebar.isInSidebar(id) ? "Remove from sidebar" : "Add to sidebar") { model.sidebar.toggleAlbum(shortcut) }
+        case .artist(let id):
+            let shortcut = SidebarLayout.Shortcut(browseId: id, title: card.title, thumbnails: card.thumbnails)
+            Button(model.sidebar.isInSidebar(id) ? "Remove from sidebar" : "Add to sidebar") { model.sidebar.toggleArtist(shortcut) }
+        default:
+            EmptyView()
+        }
     }
 
     private var artwork: some View {

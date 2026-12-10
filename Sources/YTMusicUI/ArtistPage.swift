@@ -78,6 +78,15 @@ struct ArtistPage: View {
                         Button { radio(artist) } label: { Label("Radio", systemImage: "dot.radiowaves.left.and.right") }
                             .buttonStyle(BannerButtonStyle(filled: false))
                             .disabled(artist.mix == nil)
+                        let inSidebar = model.sidebar.isInSidebar(browseId)
+                        Button {
+                            model.sidebar.toggleArtist(.init(browseId: browseId, title: artist.name, thumbnails: artist.banner))
+                        } label: {
+                            Image(systemName: inSidebar ? "checkmark" : "sidebar.left")
+                                .contentTransition(.symbolEffect(.replace))
+                        }
+                        .buttonStyle(BannerButtonStyle(filled: false))
+                        .help(inSidebar ? "Remove from sidebar" : "Add to sidebar")
                         if model.isSignedIn, let channelId = artist.channelId, let page = artist.isSubscribed {
                             let subscribed = model.edits.isSubscribed(channelId, page: page)
                             Button {
