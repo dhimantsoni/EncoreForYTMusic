@@ -6,6 +6,37 @@
         <description>Encore's releases, newest first.</description>
         <language>en</language>
         <item>
+            <title>Encore 0.0.6-alpha</title>
+            <pubDate>Fri, 11 Dec 2026 01:33:10 +0530</pubDate>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>0.0.6-alpha</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[
+## What's new
+
+Encore is now customizable from top to bottom. Everything below is in Settings, and changes apply straight away.
+
+- **Themes.** Encore, Midnight and Paper, or make your own: light or dark, accent colour (or one taken from the artwork), window background (plain, artwork wash, blur or slowly moving colours), sidebar see-through, font, text size, and artwork corners and shadow. Save a theme as a file to share it, and open one from Finder to add it.
+- **Your sidebar, your way.** Reorder or hide items, sort playlists, pin them to the top, put them in folders, and add albums and artists to their own sections. Pick the icon size; the width you drag it to stays.
+- **Pages.** Choose the song list columns (now including play counts on albums), compact page headers, and the page Encore opens on.
+- **Player bar.** Floating, or docked at the bottom or top of the window, in three sizes, with a line or a waveform for progress. Choose what clicking the artwork and the title does.
+- **Lyrics.** Text size and alignment, the colour of the line being sung, blur on the other lines, and romanization or a translation under each line (on your Mac, nothing is sent anywhere).
+- **Sound.** A 10-band equalizer with presets you can save, playback speed for podcasts, and a sleep timer that fades out (also in Controls → Sleep timer).
+- **Mini player.** Window → Mini player gives a small window that can stay on top, with the artwork behind it, and buttons you choose, including lyrics and what's playing next.
+- **Keyboard shortcuts.** Change any shortcut in Settings → Shortcuts. ⌃⌥Space, ⌃⌥→ and ⌃⌥← play, pause and skip from any app, and any action can get a shortcut that works in other apps.
+- **Profiles.** Switch between Work, Focus, Party or your own sets of settings from View → Profile, Siri ("Switch Encore to Party"), Shortcuts, or a macOS Focus.
+- **Move your settings to another Mac.** Settings → Profiles → Export… saves every setting, theme and shortcut in one file. It never includes your sign-in or history.
+- **Discord.** Show "Listening to Encore" with the song on your Discord profile (Settings → General, off by default).
+- **More choices in General and Playback:** a notification when the song changes, double-click plays just the song or the list from there, skip songs you disliked, hide music videos or podcasts, pick up where you left off at launch, and ask before removing songs.
+
+## Good to know
+
+- Closing the window now keeps the music playing; click Encore in the Dock to bring the window back. To quit instead, turn on Settings → General → When you close the window → Quit Encore.
+- Siri's "Dislike this song in Encore" phrase made way for switching profiles, since macOS allows ten phrases per app. Dislike Song is still an action in the Shortcuts app.
+            ]]></description>
+            <enclosure url="https://github.com/dhimantsoni/EncoreForYTMusic/releases/download/0.0.6-alpha/Encore-0.0.6-alpha.dmg" type="application/x-apple-diskimage" sparkle:edSignature="FEInPiJ+8ECtbEHmBEQzBXF/fXlsZtwc01gYyDS1YFgWCSat5ZHPL7KiJjZ15mMW89f5p7jjtZ9eDr4EcwhuCg==" length="83336021"/>
+        </item>
+        <item>
             <title>Encore 0.0.5-alpha</title>
             <pubDate>Sun, 06 Dec 2026 13:46:50 +0530</pubDate>
             <sparkle:version>5</sparkle:version>
