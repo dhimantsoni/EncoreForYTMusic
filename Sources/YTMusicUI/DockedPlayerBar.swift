@@ -48,17 +48,19 @@ struct DockedPlayerBar: View {
 
     var body: some View {
         HStack(spacing: 20) {
+            // The song keeps room for about 18 characters of its name; in a narrow window the
+            // progress bar gets shorter first.
             song
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minWidth: m.artwork + 10 + 150 + m.button + 10, maxWidth: .infinity, alignment: .leading)
             controls
                 .frame(minWidth: 260, idealWidth: 460, maxWidth: 520)
-                .layoutPriority(1)
             trailing
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, m.padding)
-        // At the top, the window's Back button sits at the bar's left edge.
-        .padding(.leading, position == .top ? 44 : 0)
+        // At the top, the window's Back button sits at the bar's left edge; with the sidebar
+        // hidden, the close/minimize/zoom buttons and the sidebar button sit there too.
+        .padding(.leading, position == .top ? (model?.isSidebarHidden == true ? 44 + 112 : 44) : 0)
         .frame(height: m.height)
         .frame(maxWidth: .infinity)
         .background {
