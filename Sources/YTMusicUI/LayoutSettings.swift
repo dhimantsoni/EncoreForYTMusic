@@ -7,12 +7,50 @@
 
 import SwiftUI
 
-/// Settings → Layout (DESIGN.md → Sidebar layout): the sidebar's rows, playlist order and icon size.
+/// Settings → Layout (DESIGN.md → Sidebar layout, Page layout): the sidebar's rows, playlist
+/// order and icon size; song list columns, header size and the page Encore opens on.
 struct LayoutSettings: View {
-    @Bindable var sidebar: SidebarLayoutStore
+    let model: AppModel
+    private var sidebar: SidebarLayoutStore { model.sidebar }
 
     var body: some View {
+        @Bindable var sidebar = model.sidebar
+        @Bindable var settings = model.settings
         Form {
+            Section {
+                Picker("Open Encore on", selection: $settings.startPage) {
+                    Text("Home").tag("home")
+                    Text("Explore").tag("explore")
+                    Text("Liked music").tag("liked")
+                    Text("Recently added").tag("recentlyAdded")
+                    Text("History").tag("history")
+                    if !model.playlists.isEmpty {
+                        Divider()
+                        ForEach(model.playlists) { p in
+                            Text(p.title).tag("playlist:" + p.playlistId)
+                        }
+                    }
+                    Divider()
+                    Text("The last page you had open").tag("last")
+                }
+                LabeledContent("Song list columns") {
+                    HStack(spacing: 14) {
+                        SongColumnToggles(settings: settings)
+                            .toggleStyle(.checkbox)
+                    }
+                }
+                Picker("Page headers", selection: $settings.headerSize) {
+                    Text("Large").tag(HeaderSize.large)
+                    Text("Compact").tag(HeaderSize.compact)
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Pages")
+            } footer: {
+                Text("Plays shows on album pages, where YouTube gives play counts. Right-click a song list's header to change its columns there.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             Section {
                 ForEach(sidebar.layout.order, id: \.self) { entry in
                     HStack(spacing: 8) {

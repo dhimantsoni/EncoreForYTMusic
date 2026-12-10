@@ -110,6 +110,8 @@ public struct MainWindow: View {
         // Files opened in Finder go to this window instead of opening another.
         .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         .themed(model.themes.theme)
+        .environment(\.songColumns, model.settings.songColumns)
+        .environment(\.headerSize, model.settings.headerSize)
         .task {
             model.themes.applyLook()
             SpaceToPlay.install { [engine = model.engine] in engine.togglePlayPause() }

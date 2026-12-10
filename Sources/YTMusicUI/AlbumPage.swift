@@ -54,6 +54,7 @@ struct AlbumPage: View {
                             TrackRow(model: model, track: track, number: i + 1,
                                      isStriped: i.isMultiple(of: 2), accent: accent, isSelected: isSelected,
                                      albumArtists: album.artists.map(\.name),
+                                     showsPlays: hasPlays,
                                      menuTracks: isSelected && selection.count > 1
                                         ? selection.ordered(order).compactMap { Int($0).map { shown[$0] } } : nil) {
                                 play(from: i)
@@ -110,6 +111,9 @@ struct AlbumPage: View {
         guard let id = album.playlistId, let saved = libraryState(album) else { return }
         model.edits.setSaved(id, !saved, title: album.title)
     }
+
+    /// Album tracks come with play counts ("31M plays"), shown in the Plays column.
+    private var hasPlays: Bool { shown.contains { $0.plays != nil } }
 
     @ViewBuilder private func moreMenu(_ album: Album) -> some View {
         Button("Start radio", action: startRadio)

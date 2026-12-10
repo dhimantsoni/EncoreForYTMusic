@@ -20,14 +20,23 @@ public final class AppSettings {
 
     // MARK: General
 
-    /// Open the last page shown instead of Home.
-    public var startsOnLastPage: Bool { didSet { defaults.set(startsOnLastPage, forKey: Key.startsOnLastPage) } }
+    /// The page Encore opens on: "home", "last" (the last page shown), a page's key
+    /// ("explore", "liked", …) or "playlist:<id>".
+    public var startPage: String { didSet { defaults.set(startPage, forKey: Key.startPage) } }
     /// When off, songs and albums marked E are left out of lists, search and cards.
     public var showsExplicit: Bool { didSet { defaults.set(showsExplicit, forKey: Key.showsExplicit) } }
     /// When off, searches aren't remembered.
     public var keepsRecentSearches: Bool { didSet { defaults.set(keepsRecentSearches, forKey: Key.keepsRecentSearches) } }
     /// Report songs played in Encore to YouTube (your history and recommendations).
     public var addsPlaysToHistory: Bool { didSet { defaults.set(addsPlaysToHistory, forKey: Key.addsPlaysToHistory) } }
+
+    // MARK: Layout
+
+    /// Which optional columns song lists show (Plays only where YouTube gives play counts).
+    public var songColumns: Set<SongColumn> {
+        didSet { defaults.set(songColumns.map(\.rawValue).sorted(), forKey: Key.songColumns) }
+    }
+    public var headerSize: HeaderSize { didSet { defaults.set(headerSize.rawValue, forKey: Key.headerSize) } }
 
     // MARK: Playback
 
@@ -79,7 +88,8 @@ public final class AppSettings {
     }
 
     enum Key {
-        static let startsOnLastPage = "startsOnLastPage", lastPage = "lastPage"
+        static let startsOnLastPage = "startsOnLastPage", lastPage = "lastPage", startPage = "startPage"
+        static let songColumns = "songColumns", headerSize = "headerSize"
         static let showsExplicit = "showsExplicit", keepsRecentSearches = "keepsRecentSearches"
         static let addsPlaysToHistory = "addsPlaysToHistory"
         static let highQuality = "highQuality", autoplay = "autoplay", prefersSongs = "prefersSongs"
@@ -98,7 +108,11 @@ public final class AppSettings {
             Key.crossfades: false, Key.crossfadeSeconds: 6.0, Key.keepsAlbumsGapless: true, Key.crossfadesOnSkip: false,
             Key.wordByWordLyrics: false,
         ])
-        startsOnLastPage = defaults.bool(forKey: Key.startsOnLastPage)
+        // Before 0.0.6 this was a Home / Last page switch.
+        startPage = defaults.string(forKey: Key.startPage) ?? (defaults.bool(forKey: Key.startsOnLastPage) ? "last" : "home")
+        songColumns = Set((defaults.stringArray(forKey: Key.songColumns) ?? SongColumn.allCases.map(\.rawValue))
+            .compactMap(SongColumn.init(rawValue:)))
+        headerSize = defaults.string(forKey: Key.headerSize).flatMap(HeaderSize.init(rawValue:)) ?? .large
         showsExplicit = defaults.bool(forKey: Key.showsExplicit)
         keepsRecentSearches = defaults.bool(forKey: Key.keepsRecentSearches)
         addsPlaysToHistory = defaults.bool(forKey: Key.addsPlaysToHistory)
