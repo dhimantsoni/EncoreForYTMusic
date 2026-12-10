@@ -97,7 +97,7 @@ struct SearchPage: View {
         do {
             let page = try await model.ytmusic.search(q, filter: filter)
             guard !Task.isCancelled else { return }
-            results = page.items
+            results = page.items.filter(shows)
             continuation = page.continuation
             shownQuery = q
             failed = false
@@ -111,11 +111,16 @@ struct SearchPage: View {
         if !Task.isCancelled { model.addRecentSearch(q) }
     }
 
+    /// Hidden videos and podcasts are left out, unless you searched for exactly those.
+    private func shows(_ item: SearchResult) -> Bool {
+        [.videos, .episodes, .podcasts].contains(filter) || model.settings.shows(item)
+    }
+
     private func loadMore() async {
         guard let token = continuation else { return }
         continuation = nil
         guard let more = try? await model.ytmusic.searchMore(continuation: token) else { return }
-        results += more.items
+        results += more.items.filter(shows)
         continuation = more.continuation
     }
 

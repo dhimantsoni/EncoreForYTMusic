@@ -14,6 +14,7 @@ import YTMusicKit
 /// now-playing view covering everything when it's open.
 public struct MainWindow: View {
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
     @Bindable var model: AppModel
     @State private var search = ""
     @State private var isSearching = false
@@ -148,6 +149,7 @@ public struct MainWindow: View {
             if let item = libraryPages[debugPage] { model.selection = item }
             if debugPage == "explore" { model.selection = .explore }
             else if let page = AppModel.debugPage { model.selection = .playlist(page) }
+            if ProcessInfo.processInfo.environment["YTM_MINI"] != nil { openWindow(id: "mini") } // opens the mini player
             if let tab = ProcessInfo.processInfo.environment["YTM_SETTINGS"] { // general | playback | account | storage
                 UserDefaults.standard.set(tab, forKey: "settingsTab")
                 openSettings()
@@ -373,6 +375,14 @@ private struct Sidebar: View {
             TextField("Name", text: $folderName)
             Button("Cancel", role: .cancel) {}
             Button(folderPromptAction) { finishFolderPrompt() }
+        }
+        .alert(model.confirmation?.title ?? "", isPresented: Binding(
+            get: { model.confirmation != nil }, set: { if !$0 { model.confirmation = nil } }),
+               presenting: model.confirmation) { c in
+            Button(c.button, role: .destructive) { c.action() }
+            Button("Cancel", role: .cancel) {}
+        } message: { c in
+            Text(c.message)
         }
         .alert("Delete \u{201C}\(deleting?.title ?? "")\u{201D}?", isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {

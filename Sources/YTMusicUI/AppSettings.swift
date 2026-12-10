@@ -30,6 +30,32 @@ public final class AppSettings {
     /// Report songs played in Encore to YouTube (your history and recommendations).
     public var addsPlaysToHistory: Bool { didSet { defaults.set(addsPlaysToHistory, forKey: Key.addsPlaysToHistory) } }
 
+    /// When on, closing the main window quits Encore; when off (the standard), the music
+    /// keeps playing and clicking Encore in the Dock brings the window back.
+    public var quitsOnClose: Bool { didSet { defaults.set(quitsOnClose, forKey: Key.quitsOnClose) } }
+    /// Left out of search, Home, Explore and artist pages (and lists) when on.
+    public var hidesVideos: Bool { didSet { defaults.set(hidesVideos, forKey: Key.hidesVideos) } }
+    public var hidesPodcasts: Bool { didSet { defaults.set(hidesPodcasts, forKey: Key.hidesPodcasts) } }
+    public var asksBeforeRemovingSongs: Bool { didSet { defaults.set(asksBeforeRemovingSongs, forKey: Key.asksBeforeRemovingSongs) } }
+    public var asksBeforeRemovingFromLibrary: Bool {
+        didSet { defaults.set(asksBeforeRemovingFromLibrary, forKey: Key.asksBeforeRemovingFromLibrary) }
+    }
+    /// A notification when the song changes (off until turned on; macOS asks once).
+    public var notifiesOnSongChange: Bool { didSet { defaults.set(notifiesOnSongChange, forKey: Key.notifiesOnSongChange) } }
+    /// Only while Encore isn't the app in front.
+    public var notifiesOnlyInBackground: Bool {
+        didSet { defaults.set(notifiesOnlyInBackground, forKey: Key.notifiesOnlyInBackground) }
+    }
+
+    // MARK: Mini player
+
+    public var miniPlayerStyle: MiniPlayerStyle { didSet { save(miniPlayerStyle.rawValue, Key.miniPlayerStyle) } }
+    public var miniPlayerButtons: Set<MiniPlayerButton> {
+        didSet { defaults.set(miniPlayerButtons.map(\.rawValue).sorted(), forKey: Key.miniPlayerButtons) }
+    }
+    public var miniPlayerLyrics: MiniPlayerLyrics { didSet { save(miniPlayerLyrics.rawValue, Key.miniPlayerLyrics) } }
+    public var miniPlayerOnTop: Bool { didSet { defaults.set(miniPlayerOnTop, forKey: Key.miniPlayerOnTop) } }
+
     // MARK: Layout
 
     /// Which optional columns song lists show (Plays only where YouTube gives play counts).
@@ -84,6 +110,11 @@ public final class AppSettings {
             engine.prefersSongs = prefersSongs
         }
     }
+    public var doubleClick: DoubleClickAction { didSet { save(doubleClick.rawValue, Key.doubleClick) } }
+    /// Passes over songs you've disliked, wherever they come up in the queue.
+    public var skipsDisliked: Bool { didSet { defaults.set(skipsDisliked, forKey: Key.skipsDisliked) } }
+    /// Brings back the last song, its position and the queue at launch, paused.
+    public var resumesAtLaunch: Bool { didSet { defaults.set(resumesAtLaunch, forKey: Key.resumesAtLaunch) } }
     /// How much ⌘↑ and ⌘↓ change the volume (0.05, 0.1 or 0.2).
     public var volumeStep: Double { didSet { defaults.set(volumeStep, forKey: Key.volumeStep) } }
 
@@ -125,6 +156,13 @@ public final class AppSettings {
         static let addsPlaysToHistory = "addsPlaysToHistory"
         static let highQuality = "highQuality", autoplay = "autoplay", prefersSongs = "prefersSongs"
         static let volumeStep = "volumeStep"
+        static let quitsOnClose = "quitsOnClose", hidesVideos = "hidesVideos", hidesPodcasts = "hidesPodcasts"
+        static let asksBeforeRemovingSongs = "asksBeforeRemovingSongs"
+        static let asksBeforeRemovingFromLibrary = "asksBeforeRemovingFromLibrary"
+        static let notifiesOnSongChange = "notifiesOnSongChange", notifiesOnlyInBackground = "notifiesOnlyInBackground"
+        static let miniPlayerStyle = "miniPlayerStyle", miniPlayerButtons = "miniPlayerButtons"
+        static let miniPlayerLyrics = "miniPlayerLyrics", miniPlayerOnTop = "miniPlayerOnTop"
+        static let doubleClick = "doubleClick", skipsDisliked = "skipsDisliked", resumesAtLaunch = "resumesAtLaunch"
         static let crossfades = "crossfades", crossfadeSeconds = "crossfadeSeconds"
         static let keepsAlbumsGapless = "keepsAlbumsGapless", crossfadesOnSkip = "crossfadesOnSkip"
         static let wordByWordLyrics = BetterLyrics.enabledKey
@@ -138,6 +176,10 @@ public final class AppSettings {
             Key.highQuality: true, Key.autoplay: true, Key.prefersSongs: false, Key.volumeStep: 0.1,
             Key.crossfades: false, Key.crossfadeSeconds: 6.0, Key.keepsAlbumsGapless: true, Key.crossfadesOnSkip: false,
             Key.wordByWordLyrics: false,
+            Key.quitsOnClose: false, Key.hidesVideos: false, Key.hidesPodcasts: false,
+            Key.asksBeforeRemovingSongs: true, Key.asksBeforeRemovingFromLibrary: true,
+            Key.notifiesOnSongChange: false, Key.notifiesOnlyInBackground: true, Key.miniPlayerOnTop: true,
+            Key.skipsDisliked: true, Key.resumesAtLaunch: true,
         ])
         // Before 0.0.6 this was a Home / Last page switch.
         startPage = defaults.string(forKey: Key.startPage) ?? (defaults.bool(forKey: Key.startsOnLastPage) ? "last" : "home")
@@ -158,6 +200,21 @@ public final class AppSettings {
         lyricsExtra = load(Key.lyricsExtra, LyricsExtra.none)
         lyricsBlur = defaults.object(forKey: Key.lyricsBlur) as? Int ?? 2
         showsExplicit = defaults.bool(forKey: Key.showsExplicit)
+        quitsOnClose = defaults.bool(forKey: Key.quitsOnClose)
+        hidesVideos = defaults.bool(forKey: Key.hidesVideos)
+        hidesPodcasts = defaults.bool(forKey: Key.hidesPodcasts)
+        asksBeforeRemovingSongs = defaults.bool(forKey: Key.asksBeforeRemovingSongs)
+        asksBeforeRemovingFromLibrary = defaults.bool(forKey: Key.asksBeforeRemovingFromLibrary)
+        notifiesOnSongChange = defaults.bool(forKey: Key.notifiesOnSongChange)
+        notifiesOnlyInBackground = defaults.bool(forKey: Key.notifiesOnlyInBackground)
+        miniPlayerStyle = load(Key.miniPlayerStyle, MiniPlayerStyle.compact)
+        miniPlayerButtons = defaults.stringArray(forKey: Key.miniPlayerButtons)
+            .map { Set($0.compactMap(MiniPlayerButton.init(rawValue:))) } ?? MiniPlayerButton.standard
+        miniPlayerLyrics = load(Key.miniPlayerLyrics, MiniPlayerLyrics.line)
+        miniPlayerOnTop = defaults.bool(forKey: Key.miniPlayerOnTop)
+        doubleClick = load(Key.doubleClick, DoubleClickAction.list)
+        skipsDisliked = defaults.bool(forKey: Key.skipsDisliked)
+        resumesAtLaunch = defaults.bool(forKey: Key.resumesAtLaunch)
         keepsRecentSearches = defaults.bool(forKey: Key.keepsRecentSearches)
         addsPlaysToHistory = defaults.bool(forKey: Key.addsPlaysToHistory)
         highQuality = defaults.bool(forKey: Key.highQuality)
@@ -189,8 +246,25 @@ public final class AppSettings {
         set { defaults.set(newValue, forKey: Key.lastPage) }
     }
 
-    /// `tracks` without explicit songs when those are hidden.
+    /// `tracks` without explicit songs, music videos or podcast episodes, when those are hidden.
     func visible(_ tracks: [Track]) -> [Track] {
-        showsExplicit ? tracks : tracks.filter { !$0.isExplicit }
+        guard !showsExplicit || hidesVideos || hidesPodcasts else { return tracks }
+        return tracks.filter { shows($0) }
+    }
+
+    func shows(_ track: Track) -> Bool {
+        (showsExplicit || !track.isExplicit) && !(hidesVideos && track.isMusicVideo)
+            && !(hidesPodcasts && track.isPodcastEpisode)
+    }
+
+    /// Whether a search result or shelf card is shown (videos and podcasts can be hidden).
+    func shows(_ item: SearchResult) -> Bool {
+        switch item {
+        case .song(let t): shows(t)
+        case .video(let t): !hidesVideos && shows(t)
+        case .episode(let t): !hidesPodcasts && shows(t)
+        case .other(let kind, _, _): !(hidesPodcasts && kind.localizedCaseInsensitiveContains("podcast"))
+        default: true
+        }
     }
 }

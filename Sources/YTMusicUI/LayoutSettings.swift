@@ -81,6 +81,24 @@ struct LayoutSettings: View {
             }
 
             Section {
+                Picker("Style", selection: $settings.miniPlayerStyle) {
+                    Text("Compact").tag(MiniPlayerStyle.compact)
+                    Text("Artwork").tag(MiniPlayerStyle.artwork)
+                }
+                .pickerStyle(.segmented)
+                Picker("Lyrics", selection: $settings.miniPlayerLyrics) {
+                    ForEach(MiniPlayerLyrics.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Toggle("Stays on top of other windows", isOn: $settings.miniPlayerOnTop)
+                MiniPlayerButtonToggles(settings: settings)
+            } header: {
+                Text("Mini player")
+            } footer: {
+                Text("Window → Mini player (⇧⌘M). Previous, play and next always show; right-click the mini player for these choices too.")
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 ForEach(sidebar.layout.order, id: \.self) { entry in
                     HStack(spacing: 8) {
                         Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)

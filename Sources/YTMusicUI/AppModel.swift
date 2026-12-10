@@ -29,6 +29,31 @@ public final class AppModel {
     /// The running app's model, for Siri and Shortcuts (App Intents run in the app's process).
     public private(set) static weak var current: AppModel?
     @ObservationIgnored private var playReporter: PlayReporter?
+    @ObservationIgnored var playbackBehaviour: PlaybackBehaviour?
+
+    /// A question shown before something is removed (Settings → General → Ask before).
+    struct Confirmation: Identifiable {
+        let id = UUID()
+        let title: String
+        let message: String
+        let button: String
+        let action: () -> Void
+    }
+    var confirmation: Confirmation?
+
+    /// Runs `action`, first asking `title` when `ask` is on.
+    func confirm(_ title: String, message: String, button: String, if ask: Bool, action: @escaping () -> Void) {
+        if ask { confirmation = Confirmation(title: title, message: message, button: button, action: action) } else { action() }
+    }
+
+    /// Adds a playlist or album to your library, or takes it out (asking first, if Settings says to).
+    func setSaved(_ id: String, _ save: Bool, title: String) {
+        confirm("Remove \u{201C}\(title)\u{201D} from your library?",
+                message: "You can add it back any time.", button: "Remove",
+                if: !save && settings.asksBeforeRemovingFromLibrary) {
+            self.edits.setSaved(id, save, title: title)
+        }
+    }
     /// Encore's own updates (Sparkle).
     public let updater = AppUpdater()
     /// The look (Settings → Appearance).
@@ -156,8 +181,11 @@ public final class AppModel {
         edits.onPlaylistsChanged = { [weak self] isCurrent in Task { await self?.reloadPlaylists(until: isCurrent) } }
         let reporter = PlayReporter(engine: engine, ytmusic: ytmusic) { [settings] in settings.addsPlaysToHistory }
         playReporter = reporter
-        engine.onTrackChange = { reporter.songStarted($0) }
+        let behaviour = PlaybackBehaviour(engine: engine, settings: settings, edits: edits)
+        playbackBehaviour = behaviour
+        engine.onTrackChange = { reporter.songStarted($0); behaviour.songChanged($0) }
         Self.current = self
+        if ProcessInfo.processInfo.environment["YTM_PLAY"] == nil { behaviour.restore() }
     }
 
     /// The page chosen in Settings → General → Start on (the last page shown, for "last").
@@ -322,7 +350,9 @@ public final class AppModel {
         guard let dir = env["YTM_SNAPSHOT"] else { return }
         for i in 1...4 {
             try? await Task.sleep(for: .seconds(4))
-            guard let view = NSApp.windows.first(where: \.isVisible)?.contentView?.superview,
+            // YTM_SNAPSHOT_WINDOW=<title> picks a window other than the main one.
+            let title = env["YTM_SNAPSHOT_WINDOW"]
+            guard let view = NSApp.windows.first(where: { $0.isVisible && (title == nil || $0.title == title) })?.contentView?.superview,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?
@@ -333,6 +363,7 @@ public final class AppModel {
 
     /// Plays `tracks` from `index`, saying where they came from in the queue panel.
     public func play(_ tracks: [Track], startAt index: Int, from source: String) {
+        playbackBehaviour?.chosen = tracks.indices.contains(index) ? tracks[index].videoId : nil
         engine.play(tracks, startAt: index, source: source)
         playingFrom = selection.map { (source, $0) }
     }

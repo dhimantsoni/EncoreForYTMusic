@@ -23,6 +23,7 @@ public struct AppCommands: Commands {
         CommandGroup(before: .sidebar) { MenuItems(model: model, menu: .view) }
         CommandMenu("Song") { MenuItems(model: model, menu: .song) }
         CommandMenu("Controls") { MenuItems(model: model, menu: .controls) }
+        CommandGroup(before: .windowList) { MiniPlayerMenuItem() }
     }
 }
 
@@ -186,5 +187,16 @@ extension RepeatMode {
         case .all: .one
         case .one: .off
         }
+    }
+}
+
+/// Window → Mini player.
+private struct MiniPlayerMenuItem: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Mini player") { openWindow(id: "mini") }
+            .keyboardShortcut("m", modifiers: [.command, .shift])
+        Divider()
     }
 }
