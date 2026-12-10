@@ -146,6 +146,10 @@ struct PlayingSongMenuItems: View {
             NSPasteboard.general.setString(link.absoluteString, forType: .string)
         }
         ShareLink("Share…", item: link, subject: Text(track.title), message: Text("\(track.title) — \(track.artistLine)"))
+        if let model {
+            Divider()
+            SleepTimerMenu(timer: model.sleepTimer)
+        }
     }
 
     private func go(_ item: SidebarItem, _ model: AppModel) {

@@ -30,6 +30,10 @@ public final class AppModel {
     public private(set) static weak var current: AppModel?
     @ObservationIgnored private var playReporter: PlayReporter?
     @ObservationIgnored var playbackBehaviour: PlaybackBehaviour?
+    /// Stops playback later (Controls → Sleep timer).
+    @ObservationIgnored public private(set) lazy var sleepTimer = SleepTimer(engine: engine) { [weak self] in
+        self?.settings.sleepFadesOut ?? true
+    }
     /// Your keyboard shortcuts (Settings → Shortcuts).
     public let shortcuts = ShortcutStore()
     @ObservationIgnored private var hotKeys: GlobalHotKeys?
@@ -189,7 +193,11 @@ public final class AppModel {
         playReporter = reporter
         let behaviour = PlaybackBehaviour(engine: engine, settings: settings, edits: edits)
         playbackBehaviour = behaviour
-        engine.onTrackChange = { reporter.songStarted($0); behaviour.songChanged($0) }
+        let settings = settings, sleepTimer = sleepTimer
+        engine.onTrackChange = {
+            reporter.songStarted($0); behaviour.songChanged($0)
+            settings.applySpeed(); sleepTimer.songChanged()
+        }
         Self.current = self
         if ProcessInfo.processInfo.environment["YTM_PLAY"] == nil { behaviour.restore() }
         let hotKeys = GlobalHotKeys { [weak self] in self?.perform($0) }

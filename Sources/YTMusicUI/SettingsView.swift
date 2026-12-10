@@ -33,6 +33,9 @@ public struct SettingsView: View {
             PlaybackSettings(settings: model.settings, lyrics: model.lyrics)
                 .tabItem { Label("Playback", systemImage: "play.circle") }
                 .tag("playback")
+            SoundSettings(settings: model.settings, timer: model.sleepTimer)
+                .tabItem { Label("Sound", systemImage: "slider.vertical.3") }
+                .tag("sound")
             ShortcutSettings(shortcuts: model.shortcuts)
                 .tabItem { Label("Shortcuts", systemImage: "keyboard") }
                 .tag("shortcuts")
@@ -163,37 +166,6 @@ private struct PlaybackSettings: View {
                     Text("10%").tag(0.1)
                     Text("20%").tag(0.2)
                 }
-            }
-            Section("Crossfade") {
-                Toggle(isOn: $settings.crossfades) {
-                    SettingLabel("Crossfade songs", "The next song fades in while the current one fades out.")
-                }
-                Group {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("Length")
-                            Spacer()
-                            Text(settings.crossfadeSeconds == 1 ? "1 second" : "\(Int(settings.crossfadeSeconds)) seconds")
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                        Slider(value: $settings.crossfadeSeconds, in: 1...12, step: 1) {
-                            EmptyView()
-                        } minimumValueLabel: {
-                            Text("1 s").themeFont(11).foregroundStyle(.secondary)
-                        } maximumValueLabel: {
-                            Text("12 s").themeFont(11).foregroundStyle(.secondary)
-                        }
-                    }
-                    Toggle(isOn: $settings.keepsAlbumsGapless) {
-                        SettingLabel("Keep albums gapless",
-                                     "No crossfade between songs that follow on in the same album, so live albums and DJ mixes stay seamless.")
-                    }
-                    Toggle(isOn: $settings.crossfadesOnSkip) {
-                        SettingLabel("Crossfade when skipping", "Next and Previous fade quickly (1 s) instead of cutting.")
-                    }
-                }
-                .disabled(!settings.crossfades)
             }
             Section("Songs") {
                 Picker("Double-click a song", selection: $settings.doubleClick) {
@@ -529,5 +501,44 @@ extension View {
     func settingsPage() -> some View {
         let screen = NSScreen.main?.visibleFrame.height ?? 800
         return frame(maxHeight: screen - 140).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Crossfade settings (Settings → Sound).
+struct CrossfadeSection: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        Section("Crossfade") {
+            Toggle(isOn: $settings.crossfades) {
+                SettingLabel("Crossfade songs", "The next song fades in while the current one fades out.")
+            }
+            Group {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Length")
+                        Spacer()
+                        Text(settings.crossfadeSeconds == 1 ? "1 second" : "\(Int(settings.crossfadeSeconds)) seconds")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    Slider(value: $settings.crossfadeSeconds, in: 1...12, step: 1) {
+                        EmptyView()
+                    } minimumValueLabel: {
+                        Text("1 s").themeFont(11).foregroundStyle(.secondary)
+                    } maximumValueLabel: {
+                        Text("12 s").themeFont(11).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle(isOn: $settings.keepsAlbumsGapless) {
+                    SettingLabel("Keep albums gapless",
+                                 "No crossfade between songs that follow on in the same album, so live albums and DJ mixes stay seamless.")
+                }
+                Toggle(isOn: $settings.crossfadesOnSkip) {
+                    SettingLabel("Crossfade when skipping", "Next and Previous fade quickly (1 s) instead of cutting.")
+                }
+            }
+            .disabled(!settings.crossfades)
+        }
     }
 }
