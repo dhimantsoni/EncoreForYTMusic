@@ -124,6 +124,46 @@ public final class AppSettings {
     /// to Better Lyrics). LyricsStore reads it when it loads a song.
     public var wordByWordLyrics: Bool { didSet { defaults.set(wordByWordLyrics, forKey: Key.wordByWordLyrics) } }
 
+    // MARK: Sound
+
+    public var equalizer: Equalizer {
+        didSet {
+            engine.equalizer = equalizer
+            defaults.set(try? JSONEncoder().encode(equalizer), forKey: Key.equalizer)
+        }
+    }
+    /// Presets you saved (Settings → Sound → Save as preset…).
+    var eqCustomPresets: [EQPreset] {
+        didSet { defaults.set(try? JSONEncoder().encode(eqCustomPresets), forKey: Key.eqPresets) }
+    }
+    /// The preset matching the current bands, or "Custom".
+    var eqPresetName: String {
+        (EQPreset.builtIn + eqCustomPresets).first { $0.gains == equalizer.gains }?.name ?? "Custom"
+    }
+    func applyPreset(named name: String) {
+        if let p = (EQPreset.builtIn + eqCustomPresets).first(where: { $0.name == name }) { equalizer.gains = p.gains }
+    }
+    func savePreset(named raw: String) {
+        let name = raw.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !EQPreset.builtIn.contains(where: { $0.name == name }) else { return }
+        eqCustomPresets.removeAll { $0.name == name }
+        eqCustomPresets.append(EQPreset(name: name, gains: equalizer.gains))
+    }
+    func deletePreset(named name: String) { eqCustomPresets.removeAll { $0.name == name } }
+
+    public var playbackSpeed: Double { didSet { defaults.set(playbackSpeed, forKey: Key.playbackSpeed); applySpeed() } }
+    public var speedOnlyForPodcasts: Bool { didSet { defaults.set(speedOnlyForPodcasts, forKey: Key.speedOnlyForPodcasts); applySpeed() } }
+    public var keepsPitch: Bool {
+        didSet { defaults.set(keepsPitch, forKey: Key.keepsPitch); engine.keepsPitch = keepsPitch }
+    }
+    public var sleepFadesOut: Bool { didSet { defaults.set(sleepFadesOut, forKey: Key.sleepFadesOut) } }
+
+    /// Sets the speed for the song now playing (podcasts only, unless that's off).
+    func applySpeed() {
+        let podcast = engine.currentTrack?.isPodcastEpisode ?? false
+        engine.playbackRate = speedOnlyForPodcasts && !podcast ? 1 : Float(playbackSpeed)
+    }
+
     // MARK: Crossfade
 
     public var crossfades: Bool { didSet { saveCrossfade() } }
@@ -166,6 +206,8 @@ public final class AppSettings {
         static let crossfades = "crossfades", crossfadeSeconds = "crossfadeSeconds"
         static let keepsAlbumsGapless = "keepsAlbumsGapless", crossfadesOnSkip = "crossfadesOnSkip"
         static let wordByWordLyrics = BetterLyrics.enabledKey
+        static let equalizer = "equalizer", eqPresets = "eqPresets", playbackSpeed = "playbackSpeed"
+        static let speedOnlyForPodcasts = "speedOnlyForPodcasts", keepsPitch = "keepsPitch", sleepFadesOut = "sleepFadesOut"
     }
 
     init(engine: PlayerEngine, makeResolver: @escaping (_ high: Bool) -> any StreamResolver) {
@@ -180,6 +222,7 @@ public final class AppSettings {
             Key.asksBeforeRemovingSongs: true, Key.asksBeforeRemovingFromLibrary: true,
             Key.notifiesOnSongChange: false, Key.notifiesOnlyInBackground: true, Key.miniPlayerOnTop: true,
             Key.skipsDisliked: true, Key.resumesAtLaunch: true,
+            Key.playbackSpeed: 1.0, Key.speedOnlyForPodcasts: true, Key.keepsPitch: true, Key.sleepFadesOut: true,
         ])
         // Before 0.0.6 this was a Home / Last page switch.
         startPage = defaults.string(forKey: Key.startPage) ?? (defaults.bool(forKey: Key.startsOnLastPage) ? "last" : "home")
@@ -225,6 +268,15 @@ public final class AppSettings {
         keepsAlbumsGapless = defaults.bool(forKey: Key.keepsAlbumsGapless)
         crossfadesOnSkip = defaults.bool(forKey: Key.crossfadesOnSkip)
         wordByWordLyrics = defaults.bool(forKey: Key.wordByWordLyrics)
+        equalizer = defaults.data(forKey: Key.equalizer).flatMap { try? JSONDecoder().decode(Equalizer.self, from: $0) } ?? Equalizer()
+        eqCustomPresets = defaults.data(forKey: Key.eqPresets).flatMap { try? JSONDecoder().decode([EQPreset].self, from: $0) } ?? []
+        playbackSpeed = defaults.double(forKey: Key.playbackSpeed)
+        speedOnlyForPodcasts = defaults.bool(forKey: Key.speedOnlyForPodcasts)
+        keepsPitch = defaults.bool(forKey: Key.keepsPitch)
+        sleepFadesOut = defaults.bool(forKey: Key.sleepFadesOut)
+        engine.equalizer = equalizer
+        engine.keepsPitch = keepsPitch
+        applySpeed()
         applyCrossfade()
         engine.autoplay = defaults.bool(forKey: Key.autoplay)
         engine.prefersSongs = prefersSongs

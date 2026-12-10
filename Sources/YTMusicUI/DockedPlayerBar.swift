@@ -191,6 +191,7 @@ struct DockedPlayerBar: View {
             AirPlayButton(player: engine.avPlayer)
                 .frame(width: m.button + 4, height: m.button + 4)
                 .help("AirPlay")
+            if let model { SleepTimerBadge(timer: model.sleepTimer, size: m.button - 4) }
             HStack(spacing: 6) {
                 Image(systemName: "speaker.wave.2.fill")
                     .font(.system(size: m.button - 4))

@@ -151,6 +151,8 @@ private struct MenuItems: View {
         Button("Change repeat") { engine.repeatMode = engine.repeatMode.next }
             .keyboardShortcut(model.shortcuts.menu(.changeRepeat))
         Toggle("Autoplay", isOn: Binding(get: { model.settings.autoplay }, set: { model.settings.autoplay = $0 }))
+        Divider()
+        SleepTimerMenu(timer: model.sleepTimer)
     }
 
     private var artistId: String? { track?.artists.first(where: { $0.id != nil })?.id }

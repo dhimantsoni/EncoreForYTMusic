@@ -423,6 +423,10 @@ struct NowPlayingBlock: View {
                         if let track = engine.currentTrack { await edits.lookUpLike(track) }
                     }
             }
+            if let model {
+                SleepTimerBadge(timer: model.sleepTimer, size: 11, showsText: false)
+                    .opacity(scrubbing ? 0 : 1)
+            }
             // Right edge flush with the bar's end, centred on the artwork (as Apple Music).
             moreMenu
                 .opacity(scrubbing ? 0 : 1)
