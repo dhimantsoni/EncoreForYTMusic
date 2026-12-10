@@ -73,6 +73,7 @@ struct SettingLabel: View {
 
 private struct GeneralSettings: View {
     let model: AppModel
+    @AppStorage(DiscordPresence.key) private var showsDiscordStatus = false
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -119,6 +120,13 @@ private struct GeneralSettings: View {
                 }
                 Toggle("Only when Encore isn't in front", isOn: $settings.notifiesOnlyInBackground)
                     .disabled(!settings.notifiesOnSongChange)
+            }
+            Section {
+                Toggle(isOn: $showsDiscordStatus) {
+                    SettingLabel("Show what you're playing on Discord", "“Listening to Encore” with the song, artist and time left. Needs the Discord app open; hidden while paused.")
+                }
+            } header: {
+                Text("Discord")
             }
             Section("Updates") {
                 Toggle(isOn: $updater.checksAutomatically) {
