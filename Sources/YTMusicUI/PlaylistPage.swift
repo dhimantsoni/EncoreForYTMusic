@@ -56,7 +56,7 @@ struct PlaylistPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let playlist {
-                        CollectionHeader(thumbnails: playlist.thumbnails, cover: isLikedMusic ? AnyView(LikedMusicCover(size: 220)) : nil,
+                        CollectionHeader(thumbnails: playlist.thumbnails, cover: isLikedMusic ? AnyView(LikedMusicCover(size: model.settings.headerSize == .compact ? 96 : 220)) : nil,
                                          title: playlist.title,
                                          owner: playlist.authors.map(\.name).joined(separator: ", "),
                                          onOwner: ownerAction(playlist),
@@ -316,21 +316,28 @@ struct CollectionHeader: View {
     /// The "…" menu's items, when there's more than Start radio.
     var moreMenu: AnyView? = nil
 
+    @Environment(\.headerSize) private var size
+    private var compact: Bool { size == .compact }
+
     var body: some View {
-        HStack(alignment: .bottom, spacing: 24) {
+        HStack(alignment: compact ? .center : .bottom, spacing: compact ? 18 : 24) {
             Group {
-                if let cover { cover } else { ThumbnailView(thumbnails: thumbnails, size: 220, cornerRadius: 10) }
+                if let cover {
+                    cover
+                } else {
+                    ThumbnailView(thumbnails: thumbnails, size: compact ? 96 : 220, cornerRadius: compact ? 6 : 10)
+                }
             }
-                .artworkShadow(color: .black.opacity(0.28), radius: 14, y: 6)
+                .artworkShadow(color: .black.opacity(0.28), radius: compact ? 8 : 14, y: compact ? 3 : 6)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .themeFont(30, .bold)
-                    .lineLimit(2)
+                    .themeFont(compact ? 22 : 30, .bold)
+                    .lineLimit(compact ? 1 : 2)
                 if !owner.isEmpty {
                     Button { onOwner?() } label: {
                         Text(owner)
-                            .themeFont(18, .medium)
+                            .themeFont(compact ? 14 : 18, .medium)
                             .foregroundStyle(accent)
                             .lineLimit(1)
                     }
@@ -345,7 +352,7 @@ struct CollectionHeader: View {
                         .foregroundStyle(.secondary)
                         .padding(.top, 6)
                 }
-                if let description, !description.isEmpty {
+                if !compact, let description, !description.isEmpty {
                     Text(description)
                         .themeFont(13)
                         .foregroundStyle(.secondary)
@@ -390,7 +397,7 @@ struct CollectionHeader: View {
                     .fixedSize()
                     .help("More")
                 }
-                .padding(.top, 16)
+                .padding(.top, compact ? 10 : 16)
             }
             Spacer(minLength: 0)
         }
@@ -425,10 +432,21 @@ struct AccentPillStyle: ButtonStyle {
 /// Album pages drop the artwork and album columns (song and artist share 2.6 : 1.4).
 struct TrackColumns: Layout {
     var albumStyle = false
+    /// The optional columns you chose (Settings → Layout); Plays needs `showsPlays` too.
+    var columns: Set<SongColumn> = Set(SongColumn.allCases)
+    /// Whether this list has play counts (album pages).
+    var showsPlays = false
     let spacing: CGFloat = 12
 
-    private var fixed: [CGFloat] { albumStyle ? [26, 0, 0, 0, 0, 20, 54, 20] : [26, 28, 0, 0, 0, 20, 54, 20] }
-    private var weights: [CGFloat] { albumStyle ? [0, 0, 2.6, 1.4, 0, 0, 0, 0] : [0, 0, 2.2, 1.4, 1.4, 0, 0, 0] }
+    // Number, artwork, song, artist, album, plays, heart, time, "…".
+    private var fixed: [CGFloat] {
+        [26, albumStyle ? 0 : 28, 0, 0, 0, showsPlays && columns.contains(.plays) ? 84 : 0, 20,
+         columns.contains(.time) ? 54 : 0, 20]
+    }
+    private var weights: [CGFloat] {
+        [0, 0, albumStyle ? 2.6 : 2.2, columns.contains(.artist) ? 1.4 : 0,
+         !albumStyle && columns.contains(.album) ? 1.4 : 0, 0, 0, 0, 0]
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         CGSize(width: proposal.width ?? 600, height: 40)
@@ -447,7 +465,7 @@ struct TrackColumns: Layout {
                 continue
             }
             let size = view.sizeThatFits(ProposedViewSize(width: w, height: bounds.height))
-            let align: CGFloat = i == 0 || i == 6 ? w - size.width : 0   // number and time sit right
+            let align: CGFloat = [0, 5, 7].contains(i) ? w - size.width : 0   // number, plays and time sit right
             view.place(at: CGPoint(x: x + align, y: bounds.midY), anchor: .leading,
                        proposal: ProposedViewSize(width: w, height: size.height))
             x += w + spacing
@@ -456,15 +474,19 @@ struct TrackColumns: Layout {
 }
 
 struct TrackListHeader: View {
+    var showsPlays = false
+    @Environment(\.songColumns) private var columns
+
     var body: some View {
-        TrackColumns {
+        TrackColumns(columns: columns, showsPlays: showsPlays) {
             Color.clear.frame(width: 0)
             Color.clear.frame(width: 0)
             Text("Song")
-            Text("Artist")
-            Text("Album")
+            Text(columns.contains(.artist) ? "Artist" : "")
+            Text(columns.contains(.album) ? "Album" : "")
+            Text(showsPlays && columns.contains(.plays) ? "Plays" : "")
             Color.clear.frame(width: 0)
-            Text("Time")
+            Text(columns.contains(.time) ? "Time" : "")
             Color.clear.frame(width: 0)
         }
         .themeFont(11, .medium)
@@ -472,6 +494,12 @@ struct TrackListHeader: View {
         .frame(height: 26)
         .padding(.horizontal, 26)
         .padding(.bottom, 4)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if let settings = AppModel.current?.settings {
+                Section("Columns") { SongColumnToggles(settings: settings) }
+            }
+        }
     }
 }
 
@@ -485,6 +513,8 @@ struct TrackRow: View {
     /// On album pages: the album's artists. Hides artwork and album, and shows a song's
     /// artists only when they differ (features).
     var albumArtists: [String]? = nil
+    /// Whether the list has a Plays column (album pages).
+    var showsPlays = false
     /// When this row is one of several selected: those songs, for its menu.
     var menuTracks: [Track]? = nil
     /// Remove from this playlist (your own) or from history.
@@ -493,6 +523,7 @@ struct TrackRow: View {
     let onSelect: () -> Void
 
     @State private var hovering = false
+    @Environment(\.songColumns) private var columns
 
     private var engine: PlayerEngine { model.engine }
 
@@ -504,7 +535,7 @@ struct TrackRow: View {
     }
 
     var body: some View {
-        TrackColumns(albumStyle: albumArtists != nil) {
+        TrackColumns(albumStyle: albumArtists != nil, columns: columns, showsPlays: showsPlays) {
             leading
             if albumArtists == nil { ArtworkView(track: track, size: 28, cornerRadius: 4) } else { Color.clear.frame(width: 0) }
             HStack(spacing: 5) {
@@ -514,14 +545,17 @@ struct TrackRow: View {
                     .lineLimit(1)
                 if track.isExplicit { ExplicitBadge() }
             }
-            Text(artistText).foregroundStyle(.secondary).lineLimit(1)
-            Text(albumArtists == nil ? track.album?.name ?? "" : "").foregroundStyle(.secondary).lineLimit(1)
+            Text(columns.contains(.artist) ? artistText : "").foregroundStyle(.secondary).lineLimit(1)
+            Text(albumArtists == nil && columns.contains(.album) ? track.album?.name ?? "" : "")
+                .foregroundStyle(.secondary).lineLimit(1)
+            Text(showsPlays && columns.contains(.plays) ? track.plays ?? "" : "")
+                .themeFont(12).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
             if model.isSignedIn {
                 HeartButton(track: track, edits: model.edits, size: 12, showsEmpty: hovering)
             } else {
                 Color.clear.frame(width: 0)
             }
-            Text(track.duration.map(ProgressBar.format) ?? "")
+            Text(columns.contains(.time) ? track.duration.map(ProgressBar.format) ?? "" : "")
                 .themeFont(12).monospacedDigit()
                 .foregroundStyle(.secondary)
             moreMenu.opacity(hovering ? 1 : 0)

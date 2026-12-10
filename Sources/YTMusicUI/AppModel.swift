@@ -150,7 +150,7 @@ public final class AppModel {
         lyrics = LyricsStore(ytmusic: ytmusic)
         edits = LibraryEdits(ytmusic: ytmusic)
         settings = AppSettings(engine: engine, makeResolver: makeResolver)
-        if settings.startsOnLastPage, let key = settings.lastPageKey, let item = SidebarItem(storageKey: key) {
+        if let key = startPageKey, let item = SidebarItem(storageKey: key) {
             selection = item
         }
         edits.onPlaylistsChanged = { [weak self] isCurrent in Task { await self?.reloadPlaylists(until: isCurrent) } }
@@ -160,11 +160,15 @@ public final class AppModel {
         Self.current = self
     }
 
+    /// The page chosen in Settings → General → Start on (the last page shown, for "last").
+    private var startPageKey: String? {
+        settings.startPage == "last" ? settings.lastPageKey : settings.startPage
+    }
+
     /// Reopens a saved playlist page once the sidebar's playlists are known.
     private func restorePlaylistPage() {
-        guard settings.startsOnLastPage, selection == .home,
-              let id = settings.lastPageKey?.split(separator: ":", maxSplits: 1).last.map(String.init),
-              settings.lastPageKey?.hasPrefix("playlist:") == true,
+        guard selection == .home, let key = startPageKey, key.hasPrefix("playlist:"),
+              let id = key.split(separator: ":", maxSplits: 1).last.map(String.init),
               let playlist = playlists.first(where: { $0.playlistId == id }) else { return }
         selection = .playlist(playlist)
     }

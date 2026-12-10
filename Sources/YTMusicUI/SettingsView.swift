@@ -27,7 +27,7 @@ public struct SettingsView: View {
             AppearanceSettings(themes: model.themes)
                 .tabItem { Label("Appearance", systemImage: "paintpalette") }
                 .tag("appearance")
-            LayoutSettings(sidebar: model.sidebar)
+            LayoutSettings(model: model)
                 .tabItem { Label("Layout", systemImage: "sidebar.left") }
                 .tag("layout")
             PlaybackSettings(settings: model.settings, lyrics: model.lyrics)
@@ -69,10 +69,6 @@ private struct GeneralSettings: View {
         @Bindable var settings = model.settings
         @Bindable var updater = model.updater
         Form {
-            Picker("Start on", selection: $settings.startsOnLastPage) {
-                Text("Home").tag(false)
-                Text("Last page").tag(true)
-            }
             Toggle(isOn: $settings.showsExplicit) {
                 SettingLabel("Show explicit songs", "When off, songs marked E are hidden from lists.")
             }
