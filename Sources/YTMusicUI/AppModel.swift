@@ -31,6 +31,8 @@ public final class AppModel {
     @ObservationIgnored private var playReporter: PlayReporter?
     /// Encore's own updates (Sparkle).
     public let updater = AppUpdater()
+    /// The look (Settings → Appearance).
+    public let themes = ThemeStore()
     /// Where the sign-in comes from (Safari, or one saved by ytm-cli).
     let signIn: SignInStore
     /// Bumped when the sign-in changes, so views asking `isSignedIn` update.

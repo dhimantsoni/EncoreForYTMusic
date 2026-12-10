@@ -42,6 +42,10 @@ public struct MainWindow: View {
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // Blurred artwork or moving colors (Settings → Appearance), behind the page.
+                        .backgroundPreferenceValue(PageArtworkKey.self) { art in
+                            PageBackdrop(page: art, track: model.engine.currentTrack)
+                        }
                         MiniPlayerCapsule(engine: model.engine, isLyricsOpen: $model.isLyricsOpen,
                                           isQueueOpen: $model.isQueueOpen, onExpand: openNowPlaying,
                                           onPanel: { model.togglePanel(lyrics: $0) },
@@ -89,7 +93,17 @@ public struct MainWindow: View {
         .sheet(item: $model.playlistSheet) { mode in
             PlaylistSheet(model: model, mode: mode)
         }
+        // A theme file opened in Finder is added and chosen, and Appearance opens to show it.
+        .onOpenURL { url in
+            guard url.pathExtension == "encoretheme", (try? model.themes.importTheme(from: url)) != nil else { return }
+            UserDefaults.standard.set("appearance", forKey: "settingsTab")
+            openSettings()
+        }
+        // Files opened in Finder go to this window instead of opening another.
+        .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
+        .themed(model.themes.theme)
         .task {
+            model.themes.applyLook()
             SpaceToPlay.install { [engine = model.engine] in engine.togglePlayPause() }
             await model.load()
             #if DEBUG
@@ -263,12 +277,12 @@ private struct SignedOutPage: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "person.crop.circle")
-                .font(.system(size: 30))
+                .themeFont(30)
                 .foregroundStyle(.secondary)
             Text("Sign in to see \(title == "Liked music" ? "your liked music" : "your library")")
-                .font(.system(size: 18, weight: .semibold))
+                .themeFont(18, .semibold)
             Text("Your library, liked songs and playlists. Home and Explore work without signing in.")
-                .font(.system(size: 13))
+                .themeFont(13)
                 .foregroundStyle(.secondary)
             SafariSignInFlow(model: model, isProminent: true)
                 .padding(.top, 8)
@@ -306,6 +320,7 @@ private struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .modifier(SidebarSolidity())
         .alert("Delete \u{201C}\(deleting?.title ?? "")\u{201D}?", isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Delete", role: .destructive) { delete() }
@@ -327,11 +342,11 @@ private struct Sidebar: View {
 
     @ViewBuilder private func row(_ item: SidebarItem) -> some View {
         if item == .liked {
-            Label(item.title, systemImage: item.symbol)
+            SidebarLabel(item: item)
                 .tag(item)
                 .contextMenu { SidebarPlaylistMenu(model: model, playlist: nil) }
         } else {
-            Label(item.title, systemImage: item.symbol)
+            SidebarLabel(item: item)
                 .tag(item)
         }
     }
@@ -348,13 +363,34 @@ private struct Sidebar: View {
 }
 
 /// Small artwork from a thumbnail list (playlists, albums), loaded through the shared cache.
+/// A sidebar item's name and symbol; the symbol takes the theme's accent (white on the selected row).
+private struct SidebarLabel: View {
+    let item: SidebarItem
+    @Environment(\.theme) private var theme
+    @Environment(\.backgroundProminence) private var prominence
+
+    var body: some View {
+        Label {
+            Text(item.title)
+        } icon: {
+            if let accent = theme.accentColor, prominence != .increased {
+                Image(systemName: item.symbol).foregroundStyle(accent)
+            } else {
+                Image(systemName: item.symbol)
+            }
+        }
+    }
+}
+
 struct ThumbnailView: View {
     let thumbnails: [Thumbnail]
     let size: CGFloat
     let cornerRadius: CGFloat
     @State private var image: NSImage?
+    @Environment(\.theme) private var theme
 
     var body: some View {
+        let cornerRadius = theme.artworkRadius(cornerRadius, size: size)
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(.quaternary)
             .overlay {
@@ -379,7 +415,7 @@ private struct PlaceholderPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 26, weight: .bold))
+                .themeFont(26, .bold)
             Text("Designed in a later step")
                 .foregroundStyle(.secondary)
         }

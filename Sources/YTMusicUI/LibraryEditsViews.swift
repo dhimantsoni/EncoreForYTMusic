@@ -41,7 +41,7 @@ struct HeartButton: View {
                     .foregroundStyle(Self.red)
                     .opacity(liked ? 1 : 0)
             }
-            .font(.system(size: size, weight: .semibold))
+            .themeFont(size, .semibold)
             .keyframeAnimator(initialValue: 1.0, trigger: pops) { content, scale in
                 content.scaleEffect(scale)
             } keyframes: { _ in
@@ -182,7 +182,7 @@ struct NoticeView: View {
         ZStack {
             if let notice = edits.notice {
                 Text(notice.text)
-                    .font(.system(size: 12, weight: .medium))
+                    .themeFont(12, .medium)
                     .lineLimit(1)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 7)
@@ -229,7 +229,7 @@ struct PlaylistSheet: View {
             .formStyle(.columns)
             if case .new(let songs) = mode, !songs.isEmpty {
                 Text(songs.count == 1 ? "\(songs[0].title) will be added." : "\(songs.count) songs will be added.")
-                    .font(.system(size: 11))
+                    .themeFont(11)
                     .foregroundStyle(.secondary)
             }
             HStack {

@@ -21,9 +21,10 @@ struct AlbumPage: View {
     @State private var tint: NSColor?
     @State private var selection = TrackSelection()
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.theme) private var theme
 
     private var accent: Color {
-        tint.map { ArtworkPalette.readable($0, dark: colorScheme == .dark) } ?? .accentColor
+        theme.accent(artwork: tint, dark: colorScheme == .dark)
     }
 
     private var shown: [Track] { album.map { model.settings.visible($0.tracks) } ?? [] }
@@ -93,12 +94,9 @@ struct AlbumPage: View {
         .defaultScrollAnchor(.top)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .background(alignment: .top) {
-            LinearGradient(colors: [Color(nsColor: tint ?? .clear).opacity(colorScheme == .dark ? 0.32 : 0.18), .clear],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 360)
-                .ignoresSafeArea()
-                .animation(.easeOut(duration: 0.4), value: tint)
+            PageWash(tint: tint)
         }
+        .pageArtwork(album?.thumbnails)
         .task(id: browseId) { await load() }
     }
 
@@ -127,7 +125,7 @@ struct AlbumPage: View {
             if let year = album.year { Text(year) }
             if let length = album.secondSubtitle { Text(length.replacingOccurrences(of: " • ", with: ", ")) }
         }
-        .font(.system(size: 12))
+        .themeFont(12)
         .foregroundStyle(.secondary)
     }
 

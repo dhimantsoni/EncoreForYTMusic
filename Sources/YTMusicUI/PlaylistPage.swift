@@ -27,6 +27,7 @@ struct PlaylistPage: View {
     @State private var dropTarget: String?
     @State private var confirmingDelete = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.theme) private var theme
 
     /// Songs loaded before the page shows; the rest follow in the background.
     private static let firstPage = 100
@@ -45,7 +46,7 @@ struct PlaylistPage: View {
     private var isEditable: Bool { playlist?.isEditable == true && model.isSignedIn }
 
     private var accent: Color {
-        tint.map { ArtworkPalette.readable($0, dark: colorScheme == .dark) } ?? .accentColor
+        theme.accent(artwork: tint, dark: colorScheme == .dark)
     }
 
     var body: some View {
@@ -119,12 +120,9 @@ struct PlaylistPage: View {
         .contentMargins(.bottom, 96, for: .scrollContent)
         .background(alignment: .top) {
             // A soft wash of the cover's color that fades out under the header.
-            LinearGradient(colors: [Color(nsColor: tint ?? .clear).opacity(colorScheme == .dark ? 0.32 : 0.18), .clear],
-                           startPoint: .top, endPoint: .bottom)
-                .frame(height: 360)
-                .ignoresSafeArea()
-                .animation(.easeOut(duration: 0.4), value: tint)
+            PageWash(tint: tint)
         }
+        .pageArtwork(isLikedMusic ? nil : playlist?.thumbnails)
         .task { await loadAll() }
         .onChange(of: playlist.flatMap { model.edits.revisions[$0.playlistId] }) { _, _ in
             Task { await loadAll() }
@@ -287,7 +285,7 @@ struct LikedMusicCover: View {
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
             .overlay {
                 Image(systemName: "heart.fill")
-                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .themeFont(size * 0.42, .semibold)
                     .foregroundStyle(.white)
             }
             .frame(width: size, height: size)
@@ -321,16 +319,16 @@ struct CollectionHeader: View {
             Group {
                 if let cover { cover } else { ThumbnailView(thumbnails: thumbnails, size: 220, cornerRadius: 10) }
             }
-                .shadow(color: .black.opacity(0.28), radius: 14, y: 6)
+                .artworkShadow(color: .black.opacity(0.28), radius: 14, y: 6)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(.system(size: 30, weight: .bold))
+                    .themeFont(30, .bold)
                     .lineLimit(2)
                 if !owner.isEmpty {
                     Button { onOwner?() } label: {
                         Text(owner)
-                            .font(.system(size: 18, weight: .medium))
+                            .themeFont(18, .medium)
                             .foregroundStyle(accent)
                             .lineLimit(1)
                     }
@@ -341,13 +339,13 @@ struct CollectionHeader: View {
                 }
                 if !shownDetails.isEmpty {
                     Text(shownDetails)
-                        .font(.system(size: 12))
+                        .themeFont(12)
                         .foregroundStyle(.secondary)
                         .padding(.top, 6)
                 }
                 if let description, !description.isEmpty {
                     Text(description)
-                        .font(.system(size: 13))
+                        .themeFont(13)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                         .frame(maxWidth: 460, alignment: .leading)
@@ -361,7 +359,7 @@ struct CollectionHeader: View {
                     if let inLibrary, let onLibrary {
                         Button(action: onLibrary) {
                             Image(systemName: inLibrary ? "checkmark" : "plus")
-                                .font(.system(size: 13, weight: .semibold))
+                                .themeFont(13, .semibold)
                                 .contentTransition(.symbolEffect(.replace))
                                 .frame(width: 30, height: 30)
                                 .background(Circle().fill(.primary.opacity(0.1)))
@@ -379,7 +377,7 @@ struct CollectionHeader: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 13, weight: .semibold))
+                            .themeFont(13, .semibold)
                             .frame(width: 30, height: 30)
                             .background(Circle().fill(.primary.opacity(0.1)))
                             .contentShape(Circle())
@@ -408,7 +406,7 @@ struct AccentPillStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
+            .themeFont(13, .semibold)
             .foregroundStyle(.black.opacity(0.82))
             .padding(.horizontal, 18)
             .frame(height: 30)
@@ -467,7 +465,7 @@ struct TrackListHeader: View {
             Text("Time")
             Color.clear.frame(width: 0)
         }
-        .font(.system(size: 11, weight: .medium))
+        .themeFont(11, .medium)
         .foregroundStyle(.secondary)
         .frame(height: 26)
         .padding(.horizontal, 26)
@@ -522,11 +520,11 @@ struct TrackRow: View {
                 Color.clear.frame(width: 0)
             }
             Text(track.duration.map(ProgressBar.format) ?? "")
-                .font(.system(size: 12).monospacedDigit())
+                .themeFont(12).monospacedDigit()
                 .foregroundStyle(.secondary)
             moreMenu.opacity(hovering ? 1 : 0)
         }
-        .font(.system(size: 13))
+        .themeFont(13)
         .padding(.horizontal, 10)
         .frame(height: 40)
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(background))
@@ -549,20 +547,20 @@ struct TrackRow: View {
             EqualizerBars(isPlaying: engine.isPlaying, color: accent)
         } else if hovering {
             Button(action: onPlay) {
-                Image(systemName: "play.fill").font(.system(size: 11))
+                Image(systemName: "play.fill").themeFont(11)
             }
             .buttonStyle(.plain)
             .help("Play")
         } else {
             Text("\(number)")
-                .font(.system(size: 12).monospacedDigit())
+                .themeFont(12).monospacedDigit()
                 .foregroundStyle(.secondary)
         }
     }
 
     private var moreMenu: some View {
         Menu { menuItems } label: {
-            Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold))
+            Image(systemName: "ellipsis").themeFont(12, .semibold)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -580,7 +578,7 @@ struct TrackRow: View {
 struct ExplicitBadge: View {
     var body: some View {
         Text("E")
-            .font(.system(size: 9, weight: .bold))
+            .themeFont(9, .bold)
             .foregroundStyle(.secondary)
             .frame(width: 13, height: 13)
             .background(RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(.primary.opacity(0.14)))
@@ -653,7 +651,7 @@ private struct Reorderable: ViewModifier {
 private struct DragPreview: View {
     var body: some View {
         Image(systemName: "music.note")
-            .font(.system(size: 14, weight: .semibold))
+            .themeFont(14, .semibold)
             .frame(width: 32, height: 32)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }

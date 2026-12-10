@@ -60,15 +60,15 @@ struct SafariSignInFlow: View {
         if isProminent {
             VStack(spacing: 8) {
                 // The page around it already says "Sign in"; the button names Safari.
-                if title != "Sign in with Safari" { Text(title).font(.system(size: 15, weight: .medium)) }
-                Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).frame(maxWidth: 360)
+                if title != "Sign in with Safari" { Text(title).themeFont(15, .medium) }
+                Text(detail).themeFont(12).foregroundStyle(.secondary).frame(maxWidth: 360)
                 trailing().padding(.top, 4)
             }
         } else {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                    Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(detail).themeFont(11).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 trailing()

@@ -16,6 +16,7 @@ import YTMusicKit
 /// more / lyrics / queue / AirPlay / volume on the right. Clicking the artwork calls
 /// `onExpand` (the full now-playing view); the rest of the capsule doesn't.
 public struct MiniPlayerCapsule: View {
+    @Environment(\.theme) private var theme
     let engine: PlayerEngine
     @Binding var isLyricsOpen: Bool
     @Binding var isQueueOpen: Bool
@@ -43,7 +44,7 @@ public struct MiniPlayerCapsule: View {
     }
 
     private var accent: Color {
-        artworkAccent.map { ArtworkPalette.readable($0, dark: colorScheme == .dark) } ?? .accentColor
+        theme.accent(artwork: artworkAccent, dark: colorScheme == .dark)
     }
 
     public var body: some View {
@@ -133,7 +134,7 @@ struct CapsuleButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size, weight: .medium))
+                .themeFont(size, .medium)
                 .foregroundStyle(tint)
                 .contentTransition(.symbolEffect(.replace))
         }
@@ -220,7 +221,7 @@ struct ExpandableArtwork: View {
                     ZStack {
                         RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.black.opacity(0.38))
                         Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .font(.system(size: 13, weight: .bold))
+                            .themeFont(13, .bold)
                             .foregroundStyle(.white)
                             .scaleEffect(active ? 1 : 0.6)
                     }
@@ -244,6 +245,7 @@ public struct ArtworkView: View {
     let size: CGFloat
     let cornerRadius: CGFloat
     @State private var image: NSImage?
+    @Environment(\.theme) private var theme
 
     public init(track: Track?, size: CGFloat, cornerRadius: CGFloat) {
         self.track = track
@@ -252,13 +254,14 @@ public struct ArtworkView: View {
     }
 
     public var body: some View {
+        let cornerRadius = theme.artworkRadius(cornerRadius, size: size)
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(.quaternary)
             .overlay {
                 if let image {
                     Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
                 } else {
-                    Image(systemName: "music.note").font(.system(size: size * 0.4)).foregroundStyle(.tertiary)
+                    Image(systemName: "music.note").themeFont(size * 0.4).foregroundStyle(.tertiary)
                 }
             }
             .frame(width: size, height: size)
@@ -309,7 +312,7 @@ struct NowPlayingBlock: View {
                     Spacer()
                     Text("\u{2013}" + ProgressBar.format(d - fraction * d))
                 }
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .themeFont(13, .semibold).monospacedDigit()
                 .foregroundStyle(.primary.opacity(0.92))
                 .padding(.bottom, 1)
                 .contentShape(Rectangle())
@@ -338,9 +341,9 @@ struct NowPlayingBlock: View {
             VStack(alignment: .leading, spacing: 1) {
                 FadingText(engine.currentTrack?.title ?? "Not playing")
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .font(.system(size: 13, weight: .semibold))
+                    .themeFont(13, .semibold)
                 FadingText(subtitle)
-                    .font(.system(size: 13))
+                    .themeFont(13)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -369,7 +372,7 @@ struct NowPlayingBlock: View {
         Menu {
             if let track = engine.currentTrack { PlayingSongMenuItems(track: track, engine: engine, model: model) }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 16, weight: .medium))
+            Image(systemName: "ellipsis").themeFont(16, .medium)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

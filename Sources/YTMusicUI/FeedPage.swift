@@ -30,7 +30,7 @@ struct FeedPage: View {
             LazyVStack(alignment: .leading, spacing: 30) {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(title)
-                        .font(.system(size: 30, weight: .bold))
+                        .themeFont(30, .bold)
                     if !chips.isEmpty { chipRow }
                 }
                 .padding(.horizontal, 28)
@@ -102,7 +102,7 @@ struct ChipButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13, weight: .medium))
+                .themeFont(13, .medium)
                 .foregroundStyle(isSelected ? Color.black : .primary)
                 .padding(.horizontal, 14)
                 .frame(height: 28)
@@ -144,11 +144,11 @@ struct ShelfView: View {
             VStack(alignment: .leading, spacing: 1) {
                 if let strap = shelf.strapline {
                     Text(strap.uppercased())
-                        .font(.system(size: 11, weight: .semibold))
+                        .themeFont(11, .semibold)
                         .foregroundStyle(.secondary)
                 }
                 Text(shelf.title)
-                    .font(.system(size: 20, weight: .bold))
+                    .themeFont(20, .bold)
             }
             Spacer()
             HStack(spacing: 4) {
@@ -292,7 +292,7 @@ private struct PageArrow: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
+                .themeFont(12, .semibold)
                 .foregroundStyle(hovering ? .primary : .secondary)
                 .frame(width: 26, height: 26)
                 .background(Circle().fill(.primary.opacity(hovering ? 0.1 : 0)))
@@ -358,12 +358,12 @@ struct CardView: View {
                 .padding(.bottom, 6)
             HStack(spacing: 5) {
                 Text(card.title)
-                    .font(.system(size: 13, weight: .medium))
+                    .themeFont(13, .medium)
                     .lineLimit(1)
                 if card.isExplicit { ExplicitMark() }
             }
             Text(card.subtitle)
-                .font(.system(size: 12))
+                .themeFont(12)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
@@ -382,7 +382,7 @@ struct CardView: View {
                         Color.black.opacity(0.18)
                         Button(action: play) {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 13))
+                                .themeFont(13)
                                 .foregroundStyle(.white)
                                 .frame(width: 34, height: 34)
                                 .background(Circle().fill(.black.opacity(0.55)))
@@ -443,8 +443,10 @@ struct CoverImage: View {
     /// Which part stays in view when the image is cropped to fill (artist banners keep the top).
     var cropAlignment: Alignment = .center
     @State private var image: NSImage?
+    @Environment(\.theme) private var theme
 
     var body: some View {
+        let cornerRadius = size.width == size.height ? theme.artworkRadius(cornerRadius, size: size.width) : cornerRadius
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             .fill(.quaternary)
             .overlay {
@@ -470,7 +472,7 @@ struct CoverImage: View {
 struct ExplicitMark: View {
     var body: some View {
         Text("E")
-            .font(.system(size: 9, weight: .bold))
+            .themeFont(9, .bold)
             .foregroundStyle(.secondary)
             .frame(width: 13, height: 13)
             .background(RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(.primary.opacity(0.14)))
@@ -496,7 +498,7 @@ struct SongCell: View {
                     if hovering {
                         ZStack {
                             Color.black.opacity(0.35)
-                            Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(.white)
+                            Image(systemName: "play.fill").themeFont(13).foregroundStyle(.white)
                         }
                         .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                     }
@@ -504,12 +506,12 @@ struct SongCell: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(track.title)
-                        .font(.system(size: 13, weight: isCurrent ? .semibold : .regular))
+                        .themeFont(13, isCurrent ? .semibold : .regular)
                         .lineLimit(1)
                     if track.isExplicit { ExplicitMark() }
                 }
                 Text(subtitle ?? track.artistLine)
-                    .font(.system(size: 12))
+                    .themeFont(12)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -541,7 +543,7 @@ struct MoodButton: View {
         HStack(spacing: 0) {
             Rectangle().fill(stripe).frame(width: 5)
             Text(button.title)
-                .font(.system(size: 13, weight: .medium))
+                .themeFont(13, .medium)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
             Spacer(minLength: 0)
@@ -570,10 +572,10 @@ private struct ExploreTiles: View {
                 let style = Self.style(for: b.iconType, index: i)
                 HStack(spacing: 10) {
                     Image(systemName: style.symbol)
-                        .font(.system(size: 18, weight: .semibold))
+                        .themeFont(18, .semibold)
                         .foregroundStyle(style.color)
                     Text(b.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .themeFont(14, .semibold)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }

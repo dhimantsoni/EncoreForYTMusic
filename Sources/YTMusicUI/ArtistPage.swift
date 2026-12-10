@@ -43,6 +43,7 @@ struct ArtistPage: View {
         .defaultScrollAnchor(.top)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .pageArtwork(artist?.banner)
         .task(id: browseId) { await load() }
     }
 
@@ -63,11 +64,11 @@ struct ArtistPage: View {
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(artist.name)
-                        .font(.system(size: 44, weight: .bold))
+                        .themeFont(44, .bold)
                         .lineLimit(2)
                     if let audience = artist.audience {
                         Text(audience)
-                            .font(.system(size: 13))
+                            .themeFont(13)
                             .foregroundStyle(.secondary)
                     }
                     HStack(spacing: 10) {
@@ -89,7 +90,7 @@ struct ArtistPage: View {
                             .help(subscribed ? "Unsubscribe" : "Subscribe to \(artist.name)")
                             if let subscribers = artist.subscribers {
                                 Text(subscribers)
-                                    .font(.system(size: 12))
+                                    .themeFont(12)
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -105,7 +106,7 @@ struct ArtistPage: View {
 
     private func topSongs(_ artist: Artist) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Top songs").font(.system(size: 20, weight: .bold))
+            Text("Top songs").themeFont(20, .bold)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 300, maximum: 520), spacing: 20, alignment: .leading)],
                       alignment: .leading, spacing: 4) {
                 ForEach(artist.topSongs) { song in
@@ -121,9 +122,9 @@ struct ArtistPage: View {
 
     private func aboutSection(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("About").font(.system(size: 20, weight: .bold))
+            Text("About").themeFont(20, .bold)
             Text(text)
-                .font(.system(size: 13))
+                .themeFont(13)
                 .foregroundStyle(.secondary)
                 .lineLimit(aboutExpanded ? nil : 3)
                 .frame(maxWidth: 620, alignment: .leading)
@@ -131,7 +132,7 @@ struct ArtistPage: View {
                 withAnimation(.easeOut(duration: 0.2)) { aboutExpanded.toggle() }
             }
             .buttonStyle(.plain)
-            .font(.system(size: 13, weight: .medium))
+            .themeFont(13, .medium)
         }
         .padding(.horizontal, 28)
     }
@@ -170,7 +171,7 @@ private struct BannerButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
+            .themeFont(13, .semibold)
             .foregroundStyle(filled ? Color.black : .primary)
             .padding(.horizontal, 16)
             .frame(height: 30)

@@ -40,7 +40,7 @@ struct QueuePanel: View {
                 if showsHistory {
                     if !history.isEmpty {
                         Text("History")
-                            .font(.system(size: 20, weight: .bold))
+                            .themeFont(20, .bold)
                             .padding(.horizontal, 8)
                             .padding(.bottom, 4)
                             .queueRowStyle()
@@ -61,7 +61,7 @@ struct QueuePanel: View {
                 }
                 if engine.upNext.isEmpty {
                     Text("Songs you add play here")
-                        .font(.system(size: 13))
+                        .themeFont(13)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 8)
                         .padding(.horizontal, 8)
@@ -99,10 +99,10 @@ struct QueuePanel: View {
         HStack(alignment: .lastTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Playing next")
-                    .font(.system(size: 20, weight: .bold))
+                    .themeFont(20, .bold)
                 if let source = engine.source {
                     Text("From \(source)")
-                        .font(.system(size: 13))
+                        .themeFont(13)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -120,9 +120,9 @@ struct QueuePanel: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Autoplay")
-                    .font(.system(size: 13, weight: .semibold))
+                    .themeFont(13, .semibold)
                 Text(engine.autoplay ? "Similar songs keep playing" : "Playback stops after your songs")
-                    .font(.system(size: 12))
+                    .themeFont(12)
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -155,10 +155,10 @@ private struct QueueRow: View {
             ArtworkView(track: entry.track, size: 36, cornerRadius: 5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.track.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .themeFont(13, .semibold)
                     .lineLimit(1)
                 Text(entry.track.artistLine)
-                    .font(.system(size: 12))
+                    .themeFont(12)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -191,18 +191,18 @@ private struct QueueRow: View {
             HStack(spacing: 10) {
                 Button { engine.remove(entry.id) } label: {
                     Image(systemName: "minus.circle")
-                        .font(.system(size: 14, weight: .medium))
+                        .themeFont(14, .medium)
                 }
                 .buttonStyle(.plain)
                 .help("Remove")
                 Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 13, weight: .medium))
+                    .themeFont(13, .medium)
                     .foregroundStyle(.secondary)
                     .help("Drag to reorder")
             }
         } else if let d = entry.track.duration {
             Text(ProgressBar.format(d))
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .themeFont(11, .medium).monospacedDigit()
                 .foregroundStyle(.secondary)
         }
     }
@@ -223,7 +223,7 @@ private extension View {
 private struct PillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12, weight: .medium))
+            .themeFont(12, .medium)
             .padding(.horizontal, 11)
             .padding(.vertical, 4)
             .background(Capsule().fill(.white.opacity(configuration.isPressed ? 0.24 : 0.14)))
