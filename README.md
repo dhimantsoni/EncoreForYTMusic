@@ -2,6 +2,19 @@
 
 Native macOS YouTube Music client (personal use), SwiftUI, no WebView.
 
+![Explore](docs/screenshots/explore.png)
+
+| | |
+|---|---|
+| ![An album](docs/screenshots/album.png) | ![An artist](docs/screenshots/artist.png) |
+| Albums: play, shuffle, save to your library | Artists: top songs with play counts, albums, subscribe |
+| ![Now playing](docs/screenshots/nowplaying.png) | ![The Midnight theme](docs/screenshots/midnight.png) |
+| Now playing, with lyrics and the queue a click away | Themes: Midnight, with the accent and font changed |
+
+![Settings → Appearance](docs/screenshots/appearance.png)
+
+Settings → Appearance: themes, light or dark, accent color, backgrounds, fonts and more.
+
 | Repo | What |
 |---|---|
 | [YTMusicKit](https://github.com/dhimantsoni/YTMusicKit) | InnerTube API client (search, library, playlists, queue, lyrics) |
