@@ -284,6 +284,20 @@ struct SoundSettings: View {
 private struct EQBands: View {
     @Binding var gains: [Float]
     private let labels = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
+    /// What each band shapes, under its frequency.
+    private let names = ["Rumble", "Sub-bass", "Bass", "Warmth", "Body", "Mids", "Presence", "Clarity", "Sparkle", "Air"]
+    private let details = [
+        "Deep rumble you feel more than hear.",
+        "Sub-bass: the bottom of kick drums and synth bass.",
+        "Bass: bass guitar and the punch of drums.",
+        "Warmth; too much sounds muddy.",
+        "Body of instruments and voices; too much sounds boxy.",
+        "The core of most instruments and voices.",
+        "Presence: voices and guitars come forward.",
+        "Clarity of consonants; too much sounds harsh.",
+        "Sparkle: cymbals and detail.",
+        "Air: breath and shimmer at the very top.",
+    ]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -293,9 +307,14 @@ private struct EQBands: View {
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                     VerticalGainSlider(value: $gains[i], label: labels[i])
-                    Text(labels[i]).font(.caption).foregroundStyle(.secondary)
+                    VStack(spacing: 1) {
+                        Text(labels[i]).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(names[i]).font(.caption2).foregroundStyle(.tertiary)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
                 }
                 .frame(maxWidth: .infinity)
+                .help("\(labels[i]) Hz · \(details[i])")
             }
         }
         .padding(.vertical, 4)
