@@ -33,7 +33,7 @@ struct SidePanel: View {
                     .overlay {
                         if model.engine.currentTrack == nil {
                             Text("Lyrics show here while a song plays")
-                                .font(.system(size: 13))
+                                .themeFont(13)
                                 .foregroundStyle(.secondary)
                         }
                     }

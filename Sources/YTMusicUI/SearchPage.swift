@@ -13,6 +13,7 @@ import YTMusicKit
 /// "All" shows the top result beside the top songs, then shelves by kind; a category chip
 /// shows that kind as one long list. With the field empty: recent searches, then moods.
 struct SearchPage: View {
+    @Environment(\.theme) private var theme
     let model: AppModel
     @Binding var text: String
 
@@ -39,7 +40,7 @@ struct SearchPage: View {
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Results for “\(query)”")
-                            .font(.system(size: 30, weight: .bold))
+                            .themeFont(30, .bold)
                             .lineLimit(1)
                         ScrollView(.horizontal) {
                             HStack(spacing: 8) {
@@ -138,13 +139,13 @@ struct SearchPage: View {
         HStack(alignment: .top, spacing: 28) {
             if let top {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Top result").font(.system(size: 20, weight: .bold))
+                    Text("Top result").themeFont(20, .bold)
                     TopResultCard(model: model, item: top)
                 }
             }
             if !songs.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Songs").font(.system(size: 20, weight: .bold))
+                    Text("Songs").themeFont(20, .bold)
                     VStack(spacing: 4) {
                         ForEach(Array(songs.prefix(4).enumerated()), id: \.offset) { _, t in
                             SongCell(engine: model.engine, track: t)
@@ -189,7 +190,7 @@ struct SearchPage: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(tracks.enumerated()), id: \.offset) { i, t in
                         TrackRow(model: model, track: t, number: i + 1, isStriped: i.isMultiple(of: 2),
-                                 accent: .accentColor, isSelected: selectedRow == i) {
+                                 accent: theme.accentColor ?? .accentColor, isSelected: selectedRow == i) {
                             Task { try? await model.engine.playRadio(for: t) }
                         } onSelect: {
                             selectedRow = i
@@ -218,7 +219,7 @@ struct SearchPage: View {
         if !model.recentSearches.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .lastTextBaseline) {
-                    Text("Recent searches").font(.system(size: 20, weight: .bold))
+                    Text("Recent searches").themeFont(20, .bold)
                     Spacer()
                     Button("Clear") { model.clearRecentSearches() }
                         .buttonStyle(.plain)
@@ -237,7 +238,7 @@ struct SearchPage: View {
         }
         if !moods.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Moods and genres").font(.system(size: 20, weight: .bold))
+                Text("Moods and genres").themeFont(20, .bold)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 240), spacing: 10)], spacing: 10) {
                     ForEach(moods) { MoodButton(button: $0) }
                 }
@@ -261,13 +262,13 @@ private struct TopResultCard: View {
                            cornerRadius: card.isRound ? 55 : 8)
                 HStack(spacing: 6) {
                     Text(card.title)
-                        .font(.system(size: 22, weight: .bold))
+                        .themeFont(22, .bold)
                         .lineLimit(2)
                     if card.isExplicit { ExplicitMark() }
                 }
                 .padding(.top, 14)
                 Text([kind, card.subtitle].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.system(size: 13))
+                    .themeFont(13)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .padding(.top, 3)
@@ -338,7 +339,7 @@ private struct TopResultButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
+            .themeFont(13, .semibold)
             .foregroundStyle(filled ? Color.black : .primary)
             .padding(.horizontal, 14)
             .frame(height: 28)
@@ -360,13 +361,13 @@ private struct RecentSearchPill: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 11))
+                .themeFont(11)
                 .foregroundStyle(.secondary)
             Text(title)
-                .font(.system(size: 13))
+                .themeFont(13)
                 .lineLimit(1)
             Button(action: remove) {
-                Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                Image(systemName: "xmark").themeFont(9, .bold)
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)

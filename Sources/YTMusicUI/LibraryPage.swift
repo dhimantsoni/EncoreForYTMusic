@@ -12,6 +12,7 @@ import YTMusicKit
 /// Recently added, Artists, Albums and Songs (DESIGN.md → Library): a large title with
 /// YouTube's sort menu on the right, then cards, or track rows for Songs.
 struct LibraryPage: View {
+    @Environment(\.theme) private var theme
     let model: AppModel
     let section: LibrarySection
     let title: String
@@ -62,20 +63,20 @@ struct LibraryPage: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center) {
                 Text(title)
-                    .font(.system(size: 30, weight: .bold))
+                    .themeFont(30, .bold)
                 Spacer()
                 if !sorts.isEmpty { sortMenu }
             }
             if section == .songs, !tracks.isEmpty {
                 HStack(spacing: 10) {
                     Text(songSummary)
-                        .font(.system(size: 12))
+                        .themeFont(12)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button { play(from: 0) } label: { Label("Play", systemImage: "play.fill") }
-                        .buttonStyle(AccentPillStyle(accent: .accentColor))
+                        .buttonStyle(AccentPillStyle(accent: theme.accentColor ?? .accentColor))
                     Button(action: shuffle) { Label("Shuffle", systemImage: "shuffle") }
-                        .buttonStyle(AccentPillStyle(accent: .accentColor))
+                        .buttonStyle(AccentPillStyle(accent: theme.accentColor ?? .accentColor))
                 }
             }
         }
@@ -94,9 +95,9 @@ struct LibraryPage: View {
         } label: {
             HStack(spacing: 5) {
                 Text(sorts.first(where: \.isSelected)?.title ?? "Sort")
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                Image(systemName: "chevron.down").themeFont(9, .bold)
             }
-            .font(.system(size: 12, weight: .medium))
+            .themeFont(12, .medium)
             .padding(.horizontal, 11)
             .frame(height: 26)
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.primary.opacity(0.1)))
@@ -139,7 +140,7 @@ struct LibraryPage: View {
             LazyVStack(spacing: 0) {
                 ForEach(Array(tracks.enumerated()), id: \.offset) { i, t in
                     TrackRow(model: model, track: t, number: i + 1, isStriped: i.isMultiple(of: 2),
-                             accent: .accentColor, isSelected: selectedRow == i) {
+                             accent: theme.accentColor ?? .accentColor, isSelected: selectedRow == i) {
                         play(from: i)
                     } onSelect: {
                         selectedRow = i
@@ -162,13 +163,13 @@ struct LibraryPage: View {
         }
         return VStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 26))
+                .themeFont(26)
                 .foregroundStyle(.secondary)
-            Text(line).font(.system(size: 15, weight: .medium))
-            Text(hint).font(.system(size: 12)).foregroundStyle(.secondary)
+            Text(line).themeFont(15, .medium)
+            Text(hint).themeFont(12).foregroundStyle(.secondary)
             if section == .albums {
                 Button("Explore new releases") { model.sidebarSelection = .explore }
-                    .buttonStyle(AccentPillStyle(accent: .accentColor))
+                    .buttonStyle(AccentPillStyle(accent: theme.accentColor ?? .accentColor))
                     .padding(.top, 8)
             }
         }

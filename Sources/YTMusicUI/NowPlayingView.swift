@@ -137,7 +137,7 @@ struct NowPlayingColumn: View {
     var body: some View {
         VStack(spacing: 0) {
             ArtworkView(track: engine.currentTrack, size: artworkSize, cornerRadius: 10)
-                .shadow(color: .black.opacity(playing ? 0.38 : 0.22), radius: playing ? 28 : 14, y: playing ? 14 : 6)
+                .artworkShadow(color: .black.opacity(playing ? 0.38 : 0.22), radius: playing ? 28 : 14, y: playing ? 14 : 6)
                 .scaleEffect(playing ? 1 : 0.78)
                 .animation(.spring(response: 0.5, dampingFraction: 0.72), value: playing)
                 .frame(width: artworkSize, height: artworkSize)
@@ -175,9 +175,9 @@ struct NowPlayingColumn: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 FadingText(engine.currentTrack?.title ?? "Not playing")
-                    .font(.system(size: 13, weight: .semibold))
+                    .themeFont(13, .semibold)
                 FadingText(subtitle)
-                    .font(.system(size: 13))
+                    .themeFont(13)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,7 +205,7 @@ struct NowPlayingColumn: View {
             if let track = engine.currentTrack { PlayingSongMenuItems(track: track, engine: engine, model: model) }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.system(size: 15, weight: .semibold))
+                .themeFont(15, .semibold)
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
         }
@@ -230,7 +230,7 @@ struct NowPlayingColumn: View {
                 Text(quality)
             }
         }
-        .font(.system(size: 10, weight: .medium).monospacedDigit())
+        .themeFont(10, .medium).monospacedDigit()
         .foregroundStyle(.secondary)
         .opacity(engine.duration == nil ? 0 : 1)
         .padding(.top, 2)
@@ -278,11 +278,11 @@ struct NowPlayingColumn: View {
     private var volume: some View {
         HStack(spacing: 10) {
             Image(systemName: "speaker.fill")
-                .font(.system(size: 11))
+                .themeFont(11)
                 .onTapGesture { VolumeControl(engine: engine).value = 0 }
             VolumeSlider(value: Double(VolumeControl(engine: engine).value)) { VolumeControl(engine: engine).value = Float($0) }
             Image(systemName: "speaker.wave.3.fill")
-                .font(.system(size: 11))
+                .themeFont(11)
                 .onTapGesture { VolumeControl(engine: engine).value = 1 }
         }
         .foregroundStyle(.secondary)
@@ -317,7 +317,7 @@ struct GlassIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: isOn && fillSuffix ? symbol + ".fill" : symbol)
-                .font(.system(size: 13, weight: .semibold))
+                .themeFont(13, .semibold)
                 .foregroundStyle(isOn ? Color.black.opacity(0.85) : .primary)
                 .frame(width: 28, height: 28)
                 .background(Circle().fill(.white).opacity(isOn ? 1 : 0))
@@ -338,7 +338,7 @@ struct RoundGlassButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 11, weight: .bold))
+                .themeFont(11, .bold)
                 .frame(width: 24, height: 24)
                 .background(.white.opacity(0.14), in: Circle())
                 .contentShape(Circle())
@@ -431,7 +431,7 @@ struct SpeakerIcon: View {
 
     var body: some View {
         icon
-            .font(.system(size: 14, weight: .medium))
+            .themeFont(14, .medium)
             .frame(width: 24, alignment: .leading)
     }
 

@@ -24,6 +24,9 @@ public struct SettingsView: View {
             GeneralSettings(model: model)
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag("general")
+            AppearanceSettings(themes: model.themes)
+                .tabItem { Label("Appearance", systemImage: "paintpalette") }
+                .tag("appearance")
             PlaybackSettings(settings: model.settings, lyrics: model.lyrics)
                 .tabItem { Label("Playback", systemImage: "play.circle") }
                 .tag("playback")
@@ -34,7 +37,8 @@ public struct SettingsView: View {
                 .tabItem { Label("Storage", systemImage: "internaldrive") }
                 .tag("storage")
         }
-        .frame(width: 520)
+        .frame(width: 560)
+        .themed(model.themes.theme)
     }
 }
 
@@ -48,7 +52,7 @@ private struct SettingLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            Text(detail).themeFont(11).foregroundStyle(.secondary)
         }
     }
 }
@@ -146,9 +150,9 @@ private struct PlaybackSettings: View {
                         Slider(value: $settings.crossfadeSeconds, in: 1...12, step: 1) {
                             EmptyView()
                         } minimumValueLabel: {
-                            Text("1 s").font(.system(size: 11)).foregroundStyle(.secondary)
+                            Text("1 s").themeFont(11).foregroundStyle(.secondary)
                         } maximumValueLabel: {
-                            Text("12 s").font(.system(size: 11)).foregroundStyle(.secondary)
+                            Text("12 s").themeFont(11).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $settings.keepsAlbumsGapless) {
@@ -215,8 +219,8 @@ private struct AccountSettings: View {
                     avatar
                     VStack(alignment: .leading, spacing: 2) {
                         Text(account?.name ?? (status == .signedOut ? "Not signed in" : "YouTube Music account"))
-                            .font(.system(size: 14, weight: .semibold))
-                        Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary)
+                            .themeFont(14, .semibold)
+                        Text(subtitle).themeFont(11).foregroundStyle(.secondary)
                     }
                     Spacer()
                     badge
@@ -262,7 +266,7 @@ private struct AccountSettings: View {
         } else {
             Circle().fill(.quaternary).frame(width: 44, height: 44)
                 .overlay {
-                    Text(initials).font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
+                    Text(initials).themeFont(15, .semibold).foregroundStyle(.secondary)
                 }
         }
     }
@@ -301,7 +305,7 @@ private struct StatusBadge: View {
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text(text).font(.system(size: 11, weight: .medium))
+            Text(text).themeFont(11, .medium)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)

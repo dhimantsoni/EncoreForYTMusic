@@ -75,7 +75,7 @@ struct LyricsPanel: View {
                     Color.clear
                 case .none:
                     Text("No lyrics for this song")
-                        .font(.system(size: 20, weight: .semibold))
+                        .themeFont(20, .semibold)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 case .timed(let lyrics):
@@ -115,7 +115,7 @@ private struct TimedLyricsView: View {
                     }
                     if let source = lyrics.source {
                         Text(source)
-                            .font(.system(size: 11, weight: .medium))
+                            .themeFont(11, .medium)
                             .foregroundStyle(.secondary)
                             .padding(.top, 24)
                             .padding(.horizontal, 12)
@@ -174,7 +174,7 @@ private struct PlainLyricsView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
                     Text(line.isEmpty ? " " : line)
-                        .font(.system(size: lyricsSize, weight: .bold))
+                        .themeFont(lyricsSize, .bold)
                         .foregroundStyle(.white.opacity(0.85))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
@@ -182,7 +182,7 @@ private struct PlainLyricsView: View {
                 }
                 if let source {
                     Text(source)
-                        .font(.system(size: 11, weight: .medium))
+                        .themeFont(11, .medium)
                         .foregroundStyle(.secondary)
                         .padding(.top, 24)
                         .padding(.horizontal, 12)

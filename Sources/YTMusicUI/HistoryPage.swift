@@ -13,6 +13,7 @@ import YTMusicKit
 /// in YouTube Music's groups ("Today", "Yesterday", …). Songs can be selected, played
 /// from, and removed from history.
 struct HistoryPage: View {
+    @Environment(\.theme) private var theme
     let model: AppModel
 
     @State private var sections: [HistorySection] = []
@@ -35,7 +36,7 @@ struct HistoryPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("History")
-                        .font(.system(size: 30, weight: .bold))
+                        .themeFont(30, .bold)
                         .padding(.horizontal, 28)
                         .padding(.bottom, 14)
                     if failed {
@@ -52,7 +53,7 @@ struct HistoryPage: View {
                             let sectionRows = rows.filter { row in section.tracks.contains { $0 == row.track } }
                             if !sectionRows.isEmpty {
                                 Text(section.title)
-                                    .font(.system(size: 13, weight: .semibold))
+                                    .themeFont(13, .semibold)
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 12)
                                     .padding(.top, s == 0 ? 0 : 18)
@@ -61,7 +62,7 @@ struct HistoryPage: View {
                                     let index = numbers[row.key] ?? 0
                                     let isSelected = selection.contains(row.key)
                                     TrackRow(model: model, track: row.track, number: index + 1,
-                                             isStriped: index.isMultiple(of: 2), accent: .accentColor, isSelected: isSelected,
+                                             isStriped: index.isMultiple(of: 2), accent: theme.accentColor ?? .accentColor, isSelected: isSelected,
                                              menuTracks: isSelected && selection.count > 1 ? selectedTracks(rows) : nil,
                                              removal: SongRemoval(place: .history) { remove($0) }) {
                                         play(from: index)
