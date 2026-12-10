@@ -23,7 +23,7 @@ public struct AppCommands: Commands {
         CommandGroup(before: .sidebar) { MenuItems(model: model, menu: .view) }
         CommandMenu("Song") { MenuItems(model: model, menu: .song) }
         CommandMenu("Controls") { MenuItems(model: model, menu: .controls) }
-        CommandGroup(before: .windowList) { MiniPlayerMenuItem() }
+        CommandGroup(before: .windowList) { MiniPlayerMenuItem(shortcuts: model.shortcuts) }
     }
 }
 
@@ -56,28 +56,28 @@ private struct MenuItems: View {
 
     @ViewBuilder private var viewItems: some View {
         Button("Home") { model.sidebarSelection = .home }
-            .keyboardShortcut("1")
+            .keyboardShortcut(model.shortcuts.menu(.home))
         Button("Explore") { model.sidebarSelection = .explore }
-            .keyboardShortcut("2")
+            .keyboardShortcut(model.shortcuts.menu(.explore))
         Button("Liked music") { model.sidebarSelection = .liked }
-            .keyboardShortcut("3")
+            .keyboardShortcut(model.shortcuts.menu(.liked))
         Button("History") { model.sidebarSelection = .history }
-            .keyboardShortcut("y")
+            .keyboardShortcut(model.shortcuts.menu(.history))
         Button("Search") { model.isNowPlayingOpen = false; model.searchRequest += 1 }
-            .keyboardShortcut("f")
+            .keyboardShortcut(model.shortcuts.menu(.search))
         Button("Back") { model.goBack() }
-            .keyboardShortcut("[")
+            .keyboardShortcut(model.shortcuts.menu(.back))
             .disabled(model.history.isEmpty)
         Divider()
         Button(model.isNowPlayingOpen ? "Close now playing" : "Now playing") {
             model.isNowPlayingOpen.toggle()
         }
-        .keyboardShortcut("p", modifiers: [.command, .option])
+        .keyboardShortcut(model.shortcuts.menu(.nowPlaying))
         .disabled(track == nil && !model.isNowPlayingOpen)
         Button(model.isLyricsOpen ? "Hide lyrics" : "Lyrics") { model.togglePanel(lyrics: true) }
-            .keyboardShortcut("u", modifiers: [.command, .option])
+            .keyboardShortcut(model.shortcuts.menu(.lyrics))
         Button(model.isQueueOpen ? "Hide playing next" : "Playing next") { model.togglePanel(lyrics: false) }
-            .keyboardShortcut("q", modifiers: [.command, .option])
+            .keyboardShortcut(model.shortcuts.menu(.playingNext))
         Divider()
     }
 
@@ -87,20 +87,21 @@ private struct MenuItems: View {
         Button("Add to queue") { if let track { engine.addToQueue([track]) } }
             .disabled(track == nil)
         Button("Start radio") { if let track { Task { try? await engine.playRadio(for: track) } } }
-            .keyboardShortcut("r", modifiers: [.command, .option])
+            .keyboardShortcut(model.shortcuts.menu(.startRadio))
             .disabled(track == nil)
         Divider()
         Button("Go to album") { if let id = track?.album?.id { go(to: .album(id)) } }
-            .keyboardShortcut("a", modifiers: [.command, .shift])
+            .keyboardShortcut(model.shortcuts.menu(.goToAlbum))
             .disabled(track?.album?.id == nil)
         Button("Go to artist") { if let id = artistId { go(to: .artist(id)) } }
-            .keyboardShortcut("r", modifiers: [.command, .shift])
+            .keyboardShortcut(model.shortcuts.menu(.goToArtist))
             .disabled(artistId == nil)
         Divider()
         Button(track.map(model.edits.isLiked) == true ? "Unlike" : "Like") { if let track { model.edits.toggleLike(track) } }
-            .keyboardShortcut("l")
+            .keyboardShortcut(model.shortcuts.menu(.like))
             .disabled(track == nil || !model.isSignedIn)
         Button(track.map(model.edits.isDisliked) == true ? "Undo dislike" : "Dislike") { if let track { model.toggleDislike(track) } }
+            .keyboardShortcut(model.shortcuts.menu(.dislike))
             .disabled(track == nil || !model.isSignedIn)
         SwiftUI.Menu("Add to playlist") {
             Button("New playlist…") { if let track { model.playlistSheet = .new([track]) } }
@@ -120,35 +121,35 @@ private struct MenuItems: View {
 
     @ViewBuilder private var controlItems: some View {
         Button(engine.isPlaying ? "Pause" : "Play") { typingOr(#selector(NSResponder.insertText(_:)), " ") { engine.togglePlayPause() } }
-            .keyboardShortcut(.space, modifiers: [])
+            .keyboardShortcut(model.shortcuts.menu(.playPause))
             .disabled(track == nil)
         Button("Stop") { engine.stop() }
-            .keyboardShortcut(".")
+            .keyboardShortcut(model.shortcuts.menu(.stop))
             .disabled(track == nil)
         Button("Next") { typingOr(#selector(NSResponder.moveToEndOfLine(_:))) { engine.next() } }
-            .keyboardShortcut(.rightArrow)
+            .keyboardShortcut(model.shortcuts.menu(.next))
             .disabled(!engine.hasNext)
         Button("Previous") { typingOr(#selector(NSResponder.moveToBeginningOfLine(_:))) { engine.previous() } }
-            .keyboardShortcut(.leftArrow)
+            .keyboardShortcut(model.shortcuts.menu(.previous))
             .disabled(track == nil)
         Button("Go to current song") { goToCurrentSong() }
-            .keyboardShortcut("l", modifiers: [.command, .option])
+            .keyboardShortcut(model.shortcuts.menu(.goToCurrentSong))
             .disabled(track == nil)
         Divider()
         Button("Increase volume") { typingOr(#selector(NSResponder.moveToBeginningOfDocument(_:))) { let v = VolumeControl(engine: engine); v.value = min(1, v.value + Float(model.settings.volumeStep)) } }
-            .keyboardShortcut(.upArrow)
+            .keyboardShortcut(model.shortcuts.menu(.volumeUp))
         Button("Decrease volume") { typingOr(#selector(NSResponder.moveToEndOfDocument(_:))) { let v = VolumeControl(engine: engine); v.value = max(0, v.value - Float(model.settings.volumeStep)) } }
-            .keyboardShortcut(.downArrow)
+            .keyboardShortcut(model.shortcuts.menu(.volumeDown))
         Divider()
         Toggle("Shuffle", isOn: Binding(get: { engine.isShuffled }, set: { engine.setShuffle($0) }))
-            .keyboardShortcut("s")
+            .keyboardShortcut(model.shortcuts.menu(.shuffle))
         Picker("Repeat", selection: Binding(get: { engine.repeatMode }, set: { engine.repeatMode = $0 })) {
             Text("Off").tag(RepeatMode.off)
             Text("All").tag(RepeatMode.all)
             Text("One").tag(RepeatMode.one)
         }
         Button("Change repeat") { engine.repeatMode = engine.repeatMode.next }
-            .keyboardShortcut("r")
+            .keyboardShortcut(model.shortcuts.menu(.changeRepeat))
         Toggle("Autoplay", isOn: Binding(get: { model.settings.autoplay }, set: { model.settings.autoplay = $0 }))
     }
 
@@ -192,11 +193,12 @@ extension RepeatMode {
 
 /// Window → Mini player.
 private struct MiniPlayerMenuItem: View {
+    let shortcuts: ShortcutStore
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Button("Mini player") { openWindow(id: "mini") }
-            .keyboardShortcut("m", modifiers: [.command, .shift])
+            .keyboardShortcut(shortcuts.menu(.miniPlayer))
         Divider()
     }
 }

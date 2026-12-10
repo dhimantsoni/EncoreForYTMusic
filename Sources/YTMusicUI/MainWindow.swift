@@ -137,7 +137,16 @@ public struct MainWindow: View {
         .environment(\.lyricsLook, model.settings.lyricsLook)
         .task {
             model.themes.applyLook()
-            SpaceToPlay.install { [engine = model.engine] in engine.togglePlayPause() }
+            SpaceToPlay.install(isOn: { [shortcuts = model.shortcuts] in
+                !shortcuts.isRecording && shortcuts.inApp(.playPause) == Shortcut(key: "space", keyCode: 49, modifiers: [])
+            }) { [engine = model.engine] in engine.togglePlayPause() }
+            model.openMiniPlayer = { openWindow(id: "mini") }
+            model.showMainWindow = {
+                NSApp.activate()
+                if !NSApp.windows.contains(where: { $0.isVisible && $0.identifier?.rawValue.hasPrefix("main") == true }) {
+                    openWindow(id: "main")
+                }
+            }
             await model.load()
             #if DEBUG
             if let q = ProcessInfo.processInfo.environment["YTM_SEARCH"] { search = q }

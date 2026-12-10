@@ -30,6 +30,12 @@ public final class AppModel {
     public private(set) static weak var current: AppModel?
     @ObservationIgnored private var playReporter: PlayReporter?
     @ObservationIgnored var playbackBehaviour: PlaybackBehaviour?
+    /// Your keyboard shortcuts (Settings → Shortcuts).
+    public let shortcuts = ShortcutStore()
+    @ObservationIgnored private var hotKeys: GlobalHotKeys?
+    /// Set by the window: opens the mini player, and brings the main window forward.
+    @ObservationIgnored var openMiniPlayer: (() -> Void)?
+    @ObservationIgnored var showMainWindow: (() -> Void)?
 
     /// A question shown before something is removed (Settings → General → Ask before).
     struct Confirmation: Identifiable {
@@ -186,6 +192,13 @@ public final class AppModel {
         engine.onTrackChange = { reporter.songStarted($0); behaviour.songChanged($0) }
         Self.current = self
         if ProcessInfo.processInfo.environment["YTM_PLAY"] == nil { behaviour.restore() }
+        let hotKeys = GlobalHotKeys { [weak self] in self?.perform($0) }
+        self.hotKeys = hotKeys
+        shortcuts.onGlobalChange = { [weak self] in
+            guard let self else { return }
+            hotKeys.register(shortcuts.globalShortcuts)
+        }
+        hotKeys.register(shortcuts.globalShortcuts)
     }
 
     /// The page chosen in Settings → General → Start on (the last page shown, for "last").
