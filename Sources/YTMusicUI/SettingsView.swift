@@ -33,6 +33,9 @@ public struct SettingsView: View {
             PlaybackSettings(settings: model.settings, lyrics: model.lyrics)
                 .tabItem { Label("Playback", systemImage: "play.circle") }
                 .tag("playback")
+            ShortcutSettings(shortcuts: model.shortcuts)
+                .tabItem { Label("Shortcuts", systemImage: "keyboard") }
+                .tag("shortcuts")
             AccountSettings(model: model)
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
                 .tag("account")

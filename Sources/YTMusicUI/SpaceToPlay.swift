@@ -14,10 +14,12 @@ import AppKit
 enum SpaceToPlay {
     private static var monitor: Any?
 
-    static func install(_ toggle: @escaping @MainActor () -> Void) {
+    /// `isOn` says whether Space is still Play / Pause (Settings → Shortcuts can change it).
+    static func install(isOn: @escaping @MainActor () -> Bool, _ toggle: @escaping @MainActor () -> Void) {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.keyCode == 49, // Space
+                  MainActor.assumeIsolated(isOn),
                   event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
                   let window = event.window, window.isKeyWindow, isMainWindow(window) else { return event }
             // Typing: the search field and the playlist sheet's fields get their space.
