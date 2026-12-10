@@ -26,14 +26,14 @@ public enum MiniPlayerStyle: String, CaseIterable, Sendable {
 
 /// The mini player's optional buttons (previous, play and next always show).
 public enum MiniPlayerButton: String, CaseIterable, Sendable {
-    case shuffle, repeatMode, like, dislike, volume, airplay, queue, more, pin, openMain
+    case shuffle, repeatMode, like, volume, lyrics, queue, airplay, more, pin, openMain
 
     var title: String {
         switch self {
         case .shuffle: "Shuffle"
         case .repeatMode: "Repeat"
         case .like: "Like"
-        case .dislike: "Dislike"
+        case .lyrics: "Lyrics button"
         case .volume: "Volume slider"
         case .airplay: "AirPlay"
         case .queue: "Playing next list"
@@ -43,7 +43,7 @@ public enum MiniPlayerButton: String, CaseIterable, Sendable {
         }
     }
 
-    static let standard: Set<MiniPlayerButton> = [.shuffle, .repeatMode, .like, .volume, .more, .pin, .openMain]
+    static let standard: Set<MiniPlayerButton> = [.shuffle, .repeatMode, .like, .volume, .lyrics, .queue, .airplay, .more, .pin, .openMain]
 }
 
 /// Lyrics in the mini player.
