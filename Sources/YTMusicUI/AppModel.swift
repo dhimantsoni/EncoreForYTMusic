@@ -30,6 +30,7 @@ public final class AppModel {
     public private(set) static weak var current: AppModel?
     @ObservationIgnored private var playReporter: PlayReporter?
     @ObservationIgnored var playbackBehaviour: PlaybackBehaviour?
+    @ObservationIgnored var discord: DiscordPresence?
     /// Stops playback later (Controls → Sleep timer).
     @ObservationIgnored public private(set) lazy var sleepTimer = SleepTimer(engine: engine) { [weak self] in
         self?.settings.sleepFadesOut ?? true
@@ -195,6 +196,7 @@ public final class AppModel {
         playReporter = reporter
         let behaviour = PlaybackBehaviour(engine: engine, settings: settings, edits: edits)
         playbackBehaviour = behaviour
+        discord = DiscordPresence(engine: engine)
         let settings = settings, sleepTimer = sleepTimer
         engine.onTrackChange = {
             reporter.songStarted($0); behaviour.songChanged($0)
