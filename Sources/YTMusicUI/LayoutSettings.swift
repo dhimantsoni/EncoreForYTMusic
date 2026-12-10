@@ -52,6 +52,35 @@ struct LayoutSettings: View {
             }
 
             Section {
+                Picker("Position", selection: $settings.playerBarPosition) {
+                    Text("Floating").tag(PlayerBarPosition.floating)
+                    Text("Docked at the bottom").tag(PlayerBarPosition.bottom)
+                    Text("Docked at the top").tag(PlayerBarPosition.top)
+                }
+                Picker("Size", selection: $settings.playerBarSize) {
+                    Text("Small").tag(PlayerBarSize.small)
+                    Text("Regular").tag(PlayerBarSize.regular)
+                    Text("Large").tag(PlayerBarSize.large)
+                }
+                .pickerStyle(.segmented)
+                Picker(selection: $settings.progressStyle) {
+                    Text("Line").tag(ProgressStyle.line)
+                    Text("Waveform").tag(ProgressStyle.waveform)
+                } label: {
+                    SettingLabel("Progress", "The waveform downloads each song's audio a second time (a few MB) to draw it, and shows the line until it's ready.")
+                }
+                .pickerStyle(.segmented)
+                Picker("Clicking the artwork", selection: $settings.artworkClick) {
+                    ForEach([PlayerBarClick.nowPlaying, .album, .artist, .nothing], id: \.self) { Text($0.title).tag($0) }
+                }
+                Picker("Clicking the song title", selection: $settings.titleClick) {
+                    ForEach([PlayerBarClick.album, .artist, .nowPlaying, .nothing], id: \.self) { Text($0.title).tag($0) }
+                }
+            } header: {
+                Text("Player bar")
+            }
+
+            Section {
                 ForEach(sidebar.layout.order, id: \.self) { entry in
                     HStack(spacing: 8) {
                         Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)

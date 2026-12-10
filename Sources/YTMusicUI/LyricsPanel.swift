@@ -67,6 +67,18 @@ struct LyricsPanel: View {
     let engine: PlayerEngine
     let store: LyricsStore
 
+    @Environment(\.lyricsLook) private var look
+    @Environment(\.theme) private var theme
+    @State private var artworkColor: NSColor?
+
+    private var highlight: Color {
+        switch look.highlight {
+        case .white: .white
+        case .accent: theme.accent(artwork: nil, dark: true)
+        case .artwork: artworkColor.map { Color(nsColor: $0) } ?? .white
+        }
+    }
+
     var body: some View {
         Group {
             if let track = engine.currentTrack {
@@ -85,9 +97,14 @@ struct LyricsPanel: View {
                 }
             }
         }
+        .environment(\.lyricsHighlightColor, highlight)
         .task(id: engine.currentTrack?.videoId) {
             guard let track = engine.currentTrack else { return }
             await store.load(track, duration: engine.duration)
+        }
+        .task(id: engine.currentTrack?.videoId) {
+            guard let track = engine.currentTrack else { artworkColor = nil; return }
+            artworkColor = await ArtworkLoader.shared.accent(for: track)
         }
     }
 }
@@ -100,15 +117,17 @@ private struct TimedLyricsView: View {
 
     @State private var current: Int?
     @State private var hoveringPanel = false
+    @State private var extras: [Int: String] = [:]
+    @Environment(\.lyricsLook) private var look
 
     private var playing: Bool { engine.isPlaying || engine.state == .loading }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: look.alignment == .center ? .center : .leading, spacing: 6) {
                     ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { index, line in
-                        LyricLineView(line: line, state: lineState(index), playing: playing, clock: clock) {
+                        LyricLineView(line: line, extra: extras[index], state: lineState(index), playing: playing, clock: clock) {
                             engine.seek(to: line.start)
                         }
                         .id(index)
@@ -125,6 +144,7 @@ private struct TimedLyricsView: View {
                 .padding(.vertical, 320)
             }
             .mask(EdgeFade())
+            .modifier(LyricsExtras(lines: lyrics.lines.map(\.text), extra: look.extra, result: $extras))
             .onHover { hoveringPanel = $0 }
             .onChange(of: current) { _, line in
                 withAnimation(.spring(response: 0.7, dampingFraction: 0.9)) {
@@ -168,17 +188,30 @@ private struct PlainLyricsView: View {
     let text: String
     let source: String?
     @Environment(\.lyricsSize) private var lyricsSize
+    @Environment(\.lyricsLook) private var look
+    @State private var extras: [Int: String] = [:]
+
+    private var lines: [String] { text.components(separatedBy: "\n") }
+    private var alignment: Alignment { look.alignment == .center ? .center : .leading }
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
-                    Text(line.isEmpty ? " " : line)
-                        .themeFont(lyricsSize, .bold)
-                        .foregroundStyle(.white.opacity(0.85))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: look.alignment == .center ? .center : .leading, spacing: 6) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
+                    VStack(alignment: alignment.horizontal, spacing: 2) {
+                        Text(line.isEmpty ? " " : line)
+                            .themeFont((lyricsSize * look.scale).rounded(), .bold)
+                            .foregroundStyle(.white.opacity(0.85))
+                        if let extra = extras[i] {
+                            Text(extra)
+                                .themeFont((lyricsSize * look.scale * 0.6).rounded())
+                                .foregroundStyle(.white.opacity(0.6))
+                        }
+                    }
+                    .multilineTextAlignment(look.alignment == .center ? .center : .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: alignment)
                 }
                 if let source {
                     Text(source)
@@ -191,6 +224,7 @@ private struct PlainLyricsView: View {
             .padding(.vertical, 120)
         }
         .mask(EdgeFade())
+        .modifier(LyricsExtras(lines: lines, extra: look.extra, result: $extras))
     }
 }
 
@@ -198,9 +232,13 @@ private struct PlainLyricsView: View {
 
 struct LyricLineView: View {
     enum State { case current, currentPaused, other, readable }
-    @Environment(\.lyricsSize) private var lyricsSize
+    @Environment(\.lyricsSize) private var standardSize
+    @Environment(\.lyricsLook) private var look
+    @Environment(\.lyricsHighlightColor) private var highlight
 
     let line: TimedLyrics.Line
+    /// Its romanization or translation, shown smaller underneath.
+    var extra: String? = nil
     let state: State
     let playing: Bool
     /// The player's clock, read every frame while this line's words are lighting up.
@@ -218,9 +256,15 @@ struct LyricLineView: View {
         }
     }
 
-    private var blur: CGFloat { state == .other ? 2.5 : 0 }
+    private var lyricsSize: CGFloat { (standardSize * look.scale).rounded() }
+    private var blur: CGFloat { state == .other ? look.blur : 0 }
     private var isCurrent: Bool { state == .current || state == .currentPaused }
-    private var edge: HorizontalAlignment { line.isSecondSinger ? .trailing : .leading }
+    private var edge: HorizontalAlignment {
+        look.alignment == .center ? .center : line.isSecondSinger ? .trailing : .leading
+    }
+    private var textAlignment: TextAlignment {
+        look.alignment == .center ? .center : line.isSecondSinger ? .trailing : .leading
+    }
 
     var body: some View {
         Button(action: action) {
@@ -230,9 +274,14 @@ struct LyricLineView: View {
                     // Background vocals: smaller, under the line.
                     words(line.background, text: line.backgroundText, size: (lyricsSize * 0.62).rounded())
                 }
+                if let extra {
+                    Text(extra)
+                        .font(.system(size: (lyricsSize * 0.6).rounded(), weight: .medium))
+                        .foregroundStyle((isCurrent ? highlight : .white).opacity(isCurrent ? 0.75 : opacity * 0.9))
+                }
             }
             .blur(radius: blur)
-            .multilineTextAlignment(line.isSecondSinger ? .trailing : .leading)
+            .multilineTextAlignment(textAlignment)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -256,13 +305,13 @@ struct LyricLineView: View {
             TimelineView(.animation(paused: !playing)) { _ in
                 WordSweep.text(syllables)
                     .font(font)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(highlight)
                     .textRenderer(WordSweep(time: clock(), syllables: syllables, sung: playing ? 1 : 0.7))
             }
         } else {
             Text(text)
                 .font(font)
-                .foregroundStyle(.white.opacity(opacity))
+                .foregroundStyle((isCurrent ? highlight : .white).opacity(opacity))
         }
     }
 }

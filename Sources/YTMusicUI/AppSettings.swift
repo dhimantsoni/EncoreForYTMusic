@@ -38,6 +38,33 @@ public final class AppSettings {
     }
     public var headerSize: HeaderSize { didSet { defaults.set(headerSize.rawValue, forKey: Key.headerSize) } }
 
+    // MARK: Player bar
+
+    public var playerBarPosition: PlayerBarPosition { didSet { save(playerBarPosition.rawValue, Key.playerBarPosition) } }
+    public var playerBarSize: PlayerBarSize { didSet { save(playerBarSize.rawValue, Key.playerBarSize) } }
+    public var progressStyle: ProgressStyle { didSet { save(progressStyle.rawValue, Key.progressStyle) } }
+    public var artworkClick: PlayerBarClick { didSet { save(artworkClick.rawValue, Key.artworkClick) } }
+    public var titleClick: PlayerBarClick { didSet { save(titleClick.rawValue, Key.titleClick) } }
+
+    // MARK: Lyrics look
+
+    /// 0–4: smaller to larger than the standard size (2).
+    public var lyricsTextSize: Int { didSet { defaults.set(lyricsTextSize, forKey: Key.lyricsTextSize) } }
+    public var lyricsAlignment: LyricsAlignment { didSet { save(lyricsAlignment.rawValue, Key.lyricsAlignment) } }
+    public var lyricsHighlight: LyricsHighlight { didSet { save(lyricsHighlight.rawValue, Key.lyricsHighlight) } }
+    public var lyricsExtra: LyricsExtra { didSet { save(lyricsExtra.rawValue, Key.lyricsExtra) } }
+    /// 0–3: how much the lines not being sung are blurred (2 is the standard).
+    public var lyricsBlur: Int { didSet { defaults.set(lyricsBlur, forKey: Key.lyricsBlur) } }
+
+    private func save(_ value: String, _ key: String) { defaults.set(value, forKey: key) }
+
+    /// Lyric text size for a place's standard size (26 in Now playing, 22 in the side panel).
+    func lyricsSize(standard: CGFloat) -> CGFloat {
+        (standard * [0.78, 0.89, 1, 1.15, 1.32][min(max(lyricsTextSize, 0), 4)]).rounded()
+    }
+
+    var lyricsBlurRadius: CGFloat { [0, 1.2, 2.5, 4.5][min(max(lyricsBlur, 0), 3)] }
+
     // MARK: Playback
 
     /// 256 kbps (itag 141) when on, 128 kbps (itag 140) when off; applies from the next song.
@@ -90,6 +117,10 @@ public final class AppSettings {
     enum Key {
         static let startsOnLastPage = "startsOnLastPage", lastPage = "lastPage", startPage = "startPage"
         static let songColumns = "songColumns", headerSize = "headerSize"
+        static let playerBarPosition = "playerBarPosition", playerBarSize = "playerBarSize"
+        static let progressStyle = "progressStyle", artworkClick = "artworkClick", titleClick = "titleClick"
+        static let lyricsTextSize = "lyricsTextSize", lyricsAlignment = "lyricsAlignment"
+        static let lyricsHighlight = "lyricsHighlight", lyricsExtra = "lyricsExtra", lyricsBlur = "lyricsBlur"
         static let showsExplicit = "showsExplicit", keepsRecentSearches = "keepsRecentSearches"
         static let addsPlaysToHistory = "addsPlaysToHistory"
         static let highQuality = "highQuality", autoplay = "autoplay", prefersSongs = "prefersSongs"
@@ -113,6 +144,19 @@ public final class AppSettings {
         songColumns = Set((defaults.stringArray(forKey: Key.songColumns) ?? SongColumn.allCases.map(\.rawValue))
             .compactMap(SongColumn.init(rawValue:)))
         headerSize = defaults.string(forKey: Key.headerSize).flatMap(HeaderSize.init(rawValue:)) ?? .large
+        func load<T: RawRepresentable<String>>(_ key: String, _ fallback: T) -> T {
+            UserDefaults.standard.string(forKey: key).flatMap(T.init(rawValue:)) ?? fallback
+        }
+        playerBarPosition = load(Key.playerBarPosition, PlayerBarPosition.floating)
+        playerBarSize = load(Key.playerBarSize, PlayerBarSize.regular)
+        progressStyle = load(Key.progressStyle, ProgressStyle.line)
+        artworkClick = load(Key.artworkClick, PlayerBarClick.nowPlaying)
+        titleClick = load(Key.titleClick, PlayerBarClick.album)
+        lyricsTextSize = defaults.object(forKey: Key.lyricsTextSize) as? Int ?? 2
+        lyricsAlignment = load(Key.lyricsAlignment, LyricsAlignment.left)
+        lyricsHighlight = load(Key.lyricsHighlight, LyricsHighlight.white)
+        lyricsExtra = load(Key.lyricsExtra, LyricsExtra.none)
+        lyricsBlur = defaults.object(forKey: Key.lyricsBlur) as? Int ?? 2
         showsExplicit = defaults.bool(forKey: Key.showsExplicit)
         keepsRecentSearches = defaults.bool(forKey: Key.keepsRecentSearches)
         addsPlaysToHistory = defaults.bool(forKey: Key.addsPlaysToHistory)

@@ -47,8 +47,11 @@ public struct MiniPlayerCapsule: View {
         theme.accent(artwork: artworkAccent, dark: colorScheme == .dark)
     }
 
+    private var position: PlayerBarPosition { model?.settings.playerBarPosition ?? .floating }
+    private var scale: CGFloat { model?.settings.playerBarSize.scale ?? 1 }
+
     public var body: some View {
-        HStack(spacing: 0) {
+        let controls = HStack(spacing: 0) {
             transport
             // One fixed width for every song; long titles fade out inside it. Fixed gaps
             // on both sides, so the capsule is exactly as wide as its contents.
@@ -61,7 +64,16 @@ public struct MiniPlayerCapsule: View {
         .padding(.trailing, 17)
         .frame(height: 58)
         .fixedSize(horizontal: true, vertical: false)
-        .modifier(CapsuleGlass())
+        Group {
+            if position == .floating {
+                controls
+                    .modifier(CapsuleGlass())
+                    .scaleEffect(scale, anchor: .bottom)
+            } else {
+                DockedPlayerBar(engine: engine, isLyricsOpen: $isLyricsOpen, isQueueOpen: $isQueueOpen,
+                                onExpand: onExpand, onPanel: onPanel, edits: edits, model: model, accent: accent)
+            }
+        }
         .animation(.easeInOut(duration: 0.35), value: artworkAccent)
         .task(id: engine.currentTrack?.videoId) {
             guard let track = engine.currentTrack else { artworkAccent = nil; return }
@@ -209,18 +221,24 @@ private struct WidthReader: View {
 /// shows the expand arrows (as Apple Music); clicking opens the now-playing view.
 struct ExpandableArtwork: View {
     let track: Track?
+    var size: CGFloat = 32
+    var click: PlayerBarClick = .nowPlaying
     let action: () -> Void
     @State private var hovering = false
 
-    private var active: Bool { hovering && track != nil }
+    private var active: Bool { hovering && track != nil && click != .nothing }
+
+    private var symbol: String {
+        click == .nowPlaying ? "arrow.up.left.and.arrow.down.right" : "arrow.up.right"
+    }
 
     var body: some View {
         Button(action: action) {
-            ArtworkView(track: track, size: 32, cornerRadius: 4)
+            ArtworkView(track: track, size: size, cornerRadius: size / 8)
                 .overlay {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.black.opacity(0.38))
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        RoundedRectangle(cornerRadius: size / 8, style: .continuous).fill(.black.opacity(0.38))
+                        Image(systemName: symbol)
                             .themeFont(13, .bold)
                             .foregroundStyle(.white)
                             .scaleEffect(active ? 1 : 0.6)
@@ -234,8 +252,8 @@ struct ExpandableArtwork: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.spring(response: 0.28, dampingFraction: 0.72), value: active)
-        .help("Open now playing")
-        .disabled(track == nil)
+        .help(click == .nothing ? "" : click == .nowPlaying ? "Open now playing" : click.title.replacingOccurrences(of: "Goes", with: "Go"))
+        .disabled(track == nil || click == .nothing)
     }
 }
 
@@ -322,26 +340,68 @@ struct NowPlayingBlock: View {
         }
         .frame(height: 32)
         .overlay(alignment: .bottom) {
-            ProgressBar(fraction: fraction, thick: scrubbing,
-                        onDrag: { f in if engine.duration != nil { dragFraction = f } },
-                        onEnd: {
-                            if let f = dragFraction, let d = engine.duration { engine.seek(to: f * d) }
-                            dragFraction = nil
-                        })
+            Group {
+                if let peaks {
+                    WaveformBar(peaks: peaks, fraction: fraction, onDrag: drag, onEnd: endDrag)
+                        .transition(.opacity)
+                } else {
+                    ProgressBar(fraction: fraction, thick: scrubbing, onDrag: drag, onEnd: endDrag)
+                }
+            }
                 .onHover { barHover = $0 }
                 .disabled(engine.currentTrack == nil)
                 .offset(y: 12) // bar centre 6pt below the artwork
         }
+        .task(id: waveformKey) {
+            guard model?.settings.progressStyle == .waveform, let id = engine.currentTrack?.videoId else { return }
+            await WaveformStore.shared.load(id, streams: engine.streams)
+        }
         .animation(.easeOut(duration: 0.18), value: scrubbing)
     }
 
+    /// The song's waveform, when that's the chosen progress style and it's been made.
+    private var peaks: [Float]? {
+        guard model?.settings.progressStyle == .waveform, let id = engine.currentTrack?.videoId else { return nil }
+        return WaveformStore.shared.peaks[id]
+    }
+
+    private var waveformKey: String {
+        "\(model?.settings.progressStyle.rawValue ?? "")-\(engine.currentTrack?.videoId ?? "")"
+    }
+
+    private func drag(_ f: Double) { if engine.duration != nil { dragFraction = f } }
+
+    private func endDrag() {
+        if let f = dragFraction, let d = engine.duration { engine.seek(to: f * d) }
+        dragFraction = nil
+    }
+
+    /// What clicking the artwork or title does (Settings → Layout → Player bar).
+    private func perform(_ click: PlayerBarClick) {
+        guard let track = engine.currentTrack else { return }
+        switch click {
+        case .nowPlaying: onExpand()
+        case .album: if let id = track.album?.id { model?.open(.album(id)) }
+        case .artist: if let id = track.artists.first?.id { model?.open(.artist(id)) }
+        case .nothing: break
+        }
+    }
+
+    private var artworkClick: PlayerBarClick { model?.settings.artworkClick ?? .nowPlaying }
+    private var titleClick: PlayerBarClick { model?.settings.titleClick ?? .album }
+
     private var titleRow: some View {
         HStack(spacing: 7) {
-            ExpandableArtwork(track: engine.currentTrack, action: onExpand)
+            ExpandableArtwork(track: engine.currentTrack, click: artworkClick) { perform(artworkClick) }
             VStack(alignment: .leading, spacing: 1) {
                 FadingText(engine.currentTrack?.title ?? "Not playing")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .themeFont(13, .semibold)
+                    .contentShape(Rectangle())
+                    .onTapGesture { perform(titleClick) }
+                    .help(engine.currentTrack == nil || titleClick == .nothing ? ""
+                          : titleClick == .nowPlaying ? "Open now playing"
+                          : titleClick.title.replacingOccurrences(of: "Goes", with: "Go"))
                 FadingText(subtitle)
                     .themeFont(13)
                     .foregroundStyle(.secondary)

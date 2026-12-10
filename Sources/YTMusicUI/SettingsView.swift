@@ -46,7 +46,7 @@ public struct SettingsView: View {
 }
 
 /// A setting's name with a short grey line under it.
-private struct SettingLabel: View {
+struct SettingLabel: View {
     let title: String
     let detail: String
 
@@ -165,6 +165,41 @@ private struct PlaybackSettings: View {
                 .disabled(!settings.crossfades)
             }
             Section("Lyrics") {
+                LabeledContent("Text size") {
+                    HStack(spacing: 8) {
+                        Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
+                        Slider(value: Binding(get: { Double(settings.lyricsTextSize) },
+                                              set: { settings.lyricsTextSize = Int($0.rounded()) }),
+                               in: 0...4, step: 1)
+                            .frame(width: 140)
+                        Image(systemName: "textformat.size.larger").foregroundStyle(.secondary)
+                    }
+                }
+                Picker("Alignment", selection: $settings.lyricsAlignment) {
+                    Text("Left").tag(LyricsAlignment.left)
+                    Text("Center").tag(LyricsAlignment.center)
+                }
+                .pickerStyle(.segmented)
+                Picker("Line being sung", selection: $settings.lyricsHighlight) {
+                    Text("White").tag(LyricsHighlight.white)
+                    Text("Accent color").tag(LyricsHighlight.accent)
+                    Text("From artwork").tag(LyricsHighlight.artwork)
+                }
+                .pickerStyle(.segmented)
+                LabeledContent("Blur other lines") {
+                    Slider(value: Binding(get: { Double(settings.lyricsBlur) },
+                                          set: { settings.lyricsBlur = Int($0.rounded()) }),
+                           in: 0...3, step: 1)
+                        .frame(width: 196)
+                }
+                Picker(selection: $settings.lyricsExtra) {
+                    Text("Nothing").tag(LyricsExtra.none)
+                    Text("Romanization").tag(LyricsExtra.romanization)
+                    Text("Translation").tag(LyricsExtra.translation)
+                } label: {
+                    SettingLabel("Under each line",
+                                 "Romanization spells lyrics in other scripts (Hindi, Japanese, …) in Latin letters. Translation uses Apple's on-device translation into your Mac's language; macOS may ask to download the language first. Nothing is sent anywhere.")
+                }
                 Toggle(isOn: $settings.wordByWordLyrics) {
                     SettingLabel("Word-by-word lyrics",
                                  "Words light up as they're sung, from Better Lyrics. Sends each song's title, artist, album and length to Better Lyrics; when it doesn't have a song, YouTube Music's lyrics are used.")
