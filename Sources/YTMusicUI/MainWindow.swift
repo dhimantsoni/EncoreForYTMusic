@@ -19,13 +19,21 @@ public struct MainWindow: View {
     @State private var isSearching = false
     /// The page keeps at least this much beside the side panel (the capsule is ~680pt wide).
     private static let minPageWidth: CGFloat = 740
+    private static var savedSidebarWidth: CGFloat {
+        let w = UserDefaults.standard.double(forKey: "sidebarWidth")
+        return w >= 170 ? w : 220
+    }
 
     public init(model: AppModel) { self.model = model }
 
     public var body: some View {
         NavigationSplitView {
             Sidebar(model: model, selection: $model.sidebarSelection)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
+                .navigationSplitViewColumnWidth(min: 170, ideal: Self.savedSidebarWidth, max: 380)
+                // Remembers the width you drag the sidebar to.
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width in
+                    UserDefaults.standard.set(Double(width), forKey: "sidebarWidth")
+                }
         } detail: {
             // GeometryReader gives the room the column really has (the page can't be narrower than
             // the capsule), so the panel never pushes the page past the window.
@@ -297,30 +305,51 @@ private struct Sidebar: View {
     @Binding var selection: SidebarItem?
     @State private var deleting: PlaylistSummary?
 
+    @State private var folderPrompt: FolderPrompt?
+    @State private var folderName = ""
+
+    /// Naming a new folder (for a playlist, or empty) or renaming one.
+    enum FolderPrompt: Identifiable {
+        case new(PlaylistSummary?), rename(SidebarLayout.Folder)
+        var id: String {
+            switch self {
+            case .new(let p): "new-" + (p?.playlistId ?? "")
+            case .rename(let f): f.id.uuidString
+            }
+        }
+    }
+
+    private var store: SidebarLayoutStore { model.sidebar }
+    private var layout: SidebarLayout { model.sidebar.layout }
+    private var thumbSize: CGFloat {
+        switch layout.iconSize {
+        case .small: 15
+        case .medium: 18
+        case .large: 24
+        }
+    }
+
     var body: some View {
         List(selection: $selection) {
-            Section {
-                ForEach([SidebarItem.home, .explore], id: \.self, content: row)
-            }
-            Section("Library") {
-                ForEach([SidebarItem.recentlyAdded, .artists, .albums, .songs, .liked, .history], id: \.self, content: row)
-            }
-            if !model.playlists.isEmpty {
-                Section("Playlists") {
-                    ForEach(model.playlists) { p in
-                        Label {
-                            Text(p.title).lineLimit(1)
-                        } icon: {
-                            ThumbnailView(thumbnails: p.thumbnails, size: 18, cornerRadius: 3)
-                        }
-                        .tag(SidebarItem.playlist(p))
-                        .contextMenu { SidebarPlaylistMenu(model: model, playlist: p) { deleting = $0 } }
-                    }
+            ForEach(Array(layout.sections.enumerated()), id: \.offset) { _, section in
+                switch section.group {
+                case "":
+                    Section { ForEach(section.entries.compactMap(\.item), id: \.self, content: row) }
+                case "Library":
+                    Section("Library") { ForEach(section.entries.compactMap(\.item), id: \.self, content: row) }
+                default:
+                    ForEach(section.entries, id: \.self, content: specialSection)
                 }
             }
         }
         .listStyle(.sidebar)
+        .environment(\.sidebarRowSize, layout.iconSize == .small ? .small : layout.iconSize == .large ? .large : .medium)
         .modifier(SidebarSolidity())
+        .alert(folderPromptTitle, isPresented: Binding(get: { folderPrompt != nil }, set: { if !$0 { folderPrompt = nil } })) {
+            TextField("Name", text: $folderName)
+            Button("Cancel", role: .cancel) {}
+            Button(folderPromptAction) { finishFolderPrompt() }
+        }
         .alert("Delete \u{201C}\(deleting?.title ?? "")\u{201D}?", isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Delete", role: .destructive) { delete() }
@@ -349,6 +378,123 @@ private struct Sidebar: View {
             SidebarLabel(item: item)
                 .tag(item)
         }
+    }
+
+    // MARK: Sections
+
+    @ViewBuilder private func specialSection(_ entry: SidebarLayout.Entry) -> some View {
+        switch entry {
+        case .yourAlbums where !layout.albums.isEmpty:
+            Section("Your albums") {
+                ForEach(layout.albums) { album in
+                    shortcutRow(album, round: false)
+                        .tag(SidebarItem.album(album.browseId))
+                        .contextMenu { Button("Remove from sidebar") { store.toggleAlbum(album) } }
+                }
+            }
+        case .yourArtists where !layout.artists.isEmpty:
+            Section("Your artists") {
+                ForEach(layout.artists) { artist in
+                    shortcutRow(artist, round: true)
+                        .tag(SidebarItem.artist(artist.browseId))
+                        .contextMenu { Button("Remove from sidebar") { store.toggleArtist(artist) } }
+                }
+            }
+        case .playlists where !model.playlists.isEmpty:
+            playlistsSection
+        default:
+            EmptyView()
+        }
+    }
+
+    private func shortcutRow(_ shortcut: SidebarLayout.Shortcut, round: Bool) -> some View {
+        Label {
+            Text(shortcut.title).lineLimit(1)
+        } icon: {
+            ThumbnailView(thumbnails: shortcut.thumbnails, size: thumbSize, cornerRadius: round ? thumbSize / 2 : 3)
+        }
+    }
+
+    /// Pinned playlists, then folders, then the rest in the chosen order (DESIGN.md → Sidebar layout).
+    private var playlistsSection: some View {
+        let all = layout.sorted(model.playlists, lastPlayed: store.lastPlayed)
+        let pinned = layout.pinned.compactMap { id in model.playlists.first { $0.playlistId == id } }
+        let pinnedIds = Set(pinned.map(\.playlistId))
+        let inFolders = Set(layout.folders.flatMap(\.playlistIds))
+        let loose = all.filter { !pinnedIds.contains($0.playlistId) && !inFolders.contains($0.playlistId) }
+        return Section {
+            ForEach(pinned) { playlistRow($0) }
+            ForEach(layout.folders) { folder in
+                DisclosureGroup(isExpanded: folderExpanded(folder.id)) {
+                    ForEach(all.filter { folder.playlistIds.contains($0.playlistId) && !pinnedIds.contains($0.playlistId) }) {
+                        playlistRow($0)
+                    }
+                } label: {
+                    Label(folder.name, systemImage: "folder")
+                        .contextMenu {
+                            Button("Rename folder…") { folderName = folder.name; folderPrompt = .rename(folder) }
+                            Button("Delete folder") { store.deleteFolder(folder.id) }
+                        }
+                }
+            }
+            ForEach(loose) { playlistRow($0) }
+                .onMove { store.moveLoose(loose.map(\.playlistId), from: $0, to: $1) }
+        } header: {
+            Text("Playlists")
+                .contextMenu {
+                    Button("New folder…") { folderName = ""; folderPrompt = .new(nil) }
+                    Picker("Sort by", selection: Binding(get: { layout.sort }, set: { store.layout.sort = $0 })) {
+                        Text("Manual").tag(SidebarLayout.PlaylistSort.manual)
+                        Text("Name").tag(SidebarLayout.PlaylistSort.name)
+                        Text("Recently played").tag(SidebarLayout.PlaylistSort.recentlyPlayed)
+                    }
+                }
+        }
+    }
+
+    private func playlistRow(_ p: PlaylistSummary) -> some View {
+        Label {
+            HStack(spacing: 4) {
+                Text(p.title).lineLimit(1)
+                if store.isPinned(p.playlistId) {
+                    Spacer(minLength: 0)
+                    Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.tertiary)
+                }
+            }
+        } icon: {
+            ThumbnailView(thumbnails: p.thumbnails, size: thumbSize, cornerRadius: 3)
+        }
+        .tag(SidebarItem.playlist(p))
+        .contextMenu {
+            SidebarPlaylistMenu(model: model, playlist: p, onDelete: { deleting = $0 },
+                                onNewFolder: { folderName = ""; folderPrompt = .new($0) })
+        }
+    }
+
+    private func folderExpanded(_ id: SidebarLayout.Folder.ID) -> Binding<Bool> {
+        Binding(get: { layout.folders.first { $0.id == id }?.isExpanded ?? true },
+                set: { open in
+                    if let i = store.layout.folders.firstIndex(where: { $0.id == id }) { store.layout.folders[i].isExpanded = open }
+                })
+    }
+
+    private var folderPromptTitle: String {
+        if case .rename = folderPrompt { return "Rename folder" }
+        return "New folder"
+    }
+
+    private var folderPromptAction: String {
+        if case .rename = folderPrompt { return "Rename" }
+        return "Create"
+    }
+
+    private func finishFolderPrompt() {
+        switch folderPrompt {
+        case .new(let p): store.newFolder(folderName, with: p?.playlistId)
+        case .rename(let f): store.rename(f.id, to: folderName)
+        case nil: break
+        }
+        folderPrompt = nil
     }
 
     /// Deletes the playlist confirmed in the alert; leaves its page if it's open.

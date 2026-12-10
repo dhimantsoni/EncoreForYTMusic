@@ -199,11 +199,13 @@ struct PlaylistPage: View {
 
     private func play(from index: Int) {
         guard shown.indices.contains(index) else { return }
+        if let id = playlist?.playlistId { model.sidebar.notePlayed(id) }
         model.play(shown, startAt: index, from: playlist?.title ?? title)
     }
 
     private func shuffle() {
         guard !shown.isEmpty else { return }
+        if let id = playlist?.playlistId { model.sidebar.notePlayed(id) }
         model.play(shown.shuffled(), startAt: 0, from: playlist?.title ?? title)
     }
 

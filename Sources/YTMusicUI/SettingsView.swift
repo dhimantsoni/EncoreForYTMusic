@@ -27,6 +27,9 @@ public struct SettingsView: View {
             AppearanceSettings(themes: model.themes)
                 .tabItem { Label("Appearance", systemImage: "paintpalette") }
                 .tag("appearance")
+            LayoutSettings(sidebar: model.sidebar)
+                .tabItem { Label("Layout", systemImage: "sidebar.left") }
+                .tag("layout")
             PlaybackSettings(settings: model.settings, lyrics: model.lyrics)
                 .tabItem { Label("Playback", systemImage: "play.circle") }
                 .tag("playback")

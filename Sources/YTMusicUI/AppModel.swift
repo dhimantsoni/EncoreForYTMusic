@@ -33,6 +33,8 @@ public final class AppModel {
     public let updater = AppUpdater()
     /// The look (Settings → Appearance).
     public let themes = ThemeStore()
+    /// The sidebar's order, folders and sections (Settings → Layout).
+    public let sidebar = SidebarLayoutStore()
     /// Where the sign-in comes from (Safari, or one saved by ytm-cli).
     let signIn: SignInStore
     /// Bumped when the sign-in changes, so views asking `isSignedIn` update.

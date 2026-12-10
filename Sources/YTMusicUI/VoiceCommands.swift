@@ -114,6 +114,7 @@ public extension AppModel {
         let tracks = settings.visible(playlist.tracks)
         guard !tracks.isEmpty else { throw VoiceError.noPlaylist(playlist.title) }
         let title = id == "LM" ? "Liked music" : playlist.title
+        sidebar.notePlayed(id)
         engine.play(shuffled ? tracks.shuffled() : tracks, source: title)
         return shuffled ? "Shuffling \(title)." : "Playing \(title)."
     }

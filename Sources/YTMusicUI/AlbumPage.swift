@@ -117,6 +117,10 @@ struct AlbumPage: View {
             Button(saved ? "Remove from library" : "Add to library") { toggleLibrary(album) }
         }
         AddToPlaylistMenu(title: "Add all to playlist", tracks: shown, model: model)
+        Divider()
+        Button(model.sidebar.isInSidebar(browseId) ? "Remove from sidebar" : "Add to sidebar") {
+            model.sidebar.toggleAlbum(.init(browseId: browseId, title: album.title, thumbnails: album.thumbnails))
+        }
     }
 
     /// Year and length in small grey lines (YouTube doesn't give the label or full date).
