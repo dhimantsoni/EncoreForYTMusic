@@ -58,8 +58,16 @@ public struct MainWindow: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         // A docked player bar takes its own strip, so pages scroll clear of it.
+                        // At the top it sits in the title bar row; pages start below it.
                         .safeAreaInset(edge: .top, spacing: 0) {
-                            if model.settings.playerBarPosition == .top { playerBar }
+                            if model.settings.playerBarPosition == .top {
+                                Color.clear.frame(height: max(0, DockedPlayerBar.height(model.settings.playerBarSize) - geo.safeAreaInsets.top))
+                            }
+                        }
+                        .overlay(alignment: .top) {
+                            if model.settings.playerBarPosition == .top {
+                                playerBar.ignoresSafeArea(.container, edges: .top)
+                            }
                         }
                         .safeAreaInset(edge: .bottom, spacing: 0) {
                             if model.settings.playerBarPosition == .bottom { playerBar }

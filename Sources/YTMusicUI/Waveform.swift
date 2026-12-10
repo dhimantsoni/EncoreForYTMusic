@@ -94,21 +94,30 @@ final class WaveformStore {
 struct WaveformBar: View {
     let peaks: [Float]
     let fraction: Double
+    /// While playing, the player's exact position (0–1), read every frame so the fill
+    /// glides instead of stepping with the twice-a-second time updates.
+    var live: (() -> Double)? = nil
     let onDrag: (Double) -> Void
     let onEnd: () -> Void
 
     var body: some View {
         GeometryReader { g in
-            Canvas { context, size in
-                let gap: CGFloat = 1.5
-                let width = (size.width - gap * CGFloat(peaks.count - 1)) / CGFloat(peaks.count)
-                for (i, peak) in peaks.enumerated() {
-                    let height = max(2, size.height * CGFloat(peak))
-                    let rect = CGRect(x: CGFloat(i) * (width + gap), y: (size.height - height) / 2,
-                                      width: width, height: height)
-                    let played = (Double(i) + 0.5) / Double(peaks.count) <= fraction
-                    context.fill(Path(roundedRect: rect, cornerRadius: width / 2),
-                                 with: .color(.primary.opacity(played ? 0.92 : 0.3)))
+            TimelineView(.animation(paused: live == nil)) { _ in
+                let played = live?() ?? fraction
+                Canvas { context, size in
+                    let gap: CGFloat = 1.5
+                    let width = (size.width - gap * CGFloat(peaks.count - 1)) / CGFloat(peaks.count)
+                    var bars = Path()
+                    for (i, peak) in peaks.enumerated() {
+                        let height = max(2, size.height * CGFloat(peak))
+                        bars.addRoundedRect(in: CGRect(x: CGFloat(i) * (width + gap), y: (size.height - height) / 2,
+                                                       width: width, height: height),
+                                            cornerSize: CGSize(width: width / 2, height: width / 2))
+                    }
+                    context.fill(bars, with: .color(.primary.opacity(0.3)))
+                    // The played part, cut at the exact position (bars fill partway).
+                    context.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * min(max(played, 0), 1), height: size.height)))
+                    context.fill(bars, with: .color(.primary.opacity(0.92)))
                 }
             }
             .contentShape(Rectangle())

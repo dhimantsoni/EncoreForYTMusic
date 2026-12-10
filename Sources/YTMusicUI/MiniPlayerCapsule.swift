@@ -342,7 +342,7 @@ struct NowPlayingBlock: View {
         .overlay(alignment: .bottom) {
             Group {
                 if let peaks {
-                    WaveformBar(peaks: peaks, fraction: fraction, onDrag: drag, onEnd: endDrag)
+                    WaveformBar(peaks: peaks, fraction: fraction, live: liveFraction, onDrag: drag, onEnd: endDrag)
                         .transition(.opacity)
                 } else {
                     ProgressBar(fraction: fraction, thick: scrubbing, onDrag: drag, onEnd: endDrag)
@@ -367,6 +367,13 @@ struct NowPlayingBlock: View {
 
     private var waveformKey: String {
         "\(model?.settings.progressStyle.rawValue ?? "")-\(engine.currentTrack?.videoId ?? "")"
+    }
+
+    /// The exact position while playing and not dragging (for the waveform's smooth fill).
+    private var liveFraction: (() -> Double)? {
+        guard engine.isPlaying, dragFraction == nil, let d = engine.duration, d > 0 else { return nil }
+        let player = engine.avPlayer
+        return { min(max(player.currentTime().seconds / d, 0), 1) }
     }
 
     private func drag(_ f: Double) { if engine.duration != nil { dragFraction = f } }

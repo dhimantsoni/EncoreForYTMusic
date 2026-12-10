@@ -31,8 +31,12 @@ struct DockedPlayerBar: View {
         var play: CGFloat, button: CGFloat, padding: CGFloat, volume: CGFloat
     }
 
-    private var m: Metrics {
-        switch model?.settings.playerBarSize ?? .regular {
+    static func height(_ size: PlayerBarSize) -> CGFloat { metrics(size).height }
+
+    private var m: Metrics { Self.metrics(model?.settings.playerBarSize ?? .regular) }
+
+    private static func metrics(_ size: PlayerBarSize) -> Metrics {
+        switch size {
         case .small: Metrics(height: 56, artwork: 36, title: 12, subtitle: 11, play: 28, button: 14, padding: 14, volume: 60)
         case .regular: Metrics(height: 68, artwork: 44, title: 13, subtitle: 12, play: 32, button: 16, padding: 18, volume: 80)
         case .large: Metrics(height: 84, artwork: 56, title: 15, subtitle: 13, play: 38, button: 18, padding: 22, volume: 96)
@@ -53,9 +57,14 @@ struct DockedPlayerBar: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, m.padding)
+        // At the top, the window's Back button sits at the bar's left edge.
+        .padding(.leading, position == .top ? 44 : 0)
         .frame(height: m.height)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        .background {
+            // Its empty space drags the window, as the title bar it replaces did.
+            Rectangle().fill(.bar).gesture(WindowDragGesture())
+        }
         .overlay(alignment: position == .top ? .bottom : .top) { Divider() }
     }
 
@@ -126,7 +135,7 @@ struct DockedPlayerBar: View {
                     .frame(width: 40, alignment: .trailing)
                 Group {
                     if let peaks {
-                        WaveformBar(peaks: peaks, fraction: fraction, onDrag: drag, onEnd: endDrag)
+                        WaveformBar(peaks: peaks, fraction: fraction, live: liveFraction, onDrag: drag, onEnd: endDrag)
                     } else {
                         ProgressBar(fraction: fraction, thick: dragFraction != nil, onDrag: drag, onEnd: endDrag)
                     }
@@ -153,6 +162,13 @@ struct DockedPlayerBar: View {
     private var peaks: [Float]? {
         guard model?.settings.progressStyle == .waveform, let id = track?.videoId else { return nil }
         return WaveformStore.shared.peaks[id]
+    }
+
+    /// The exact position while playing and not dragging (for the waveform's smooth fill).
+    private var liveFraction: (() -> Double)? {
+        guard engine.isPlaying, dragFraction == nil, let d = engine.duration, d > 0 else { return nil }
+        let player = engine.avPlayer
+        return { min(max(player.currentTime().seconds / d, 0), 1) }
     }
 
     private func drag(_ f: Double) { if engine.duration != nil { dragFraction = f } }
