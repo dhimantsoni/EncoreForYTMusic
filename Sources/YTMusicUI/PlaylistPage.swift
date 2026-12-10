@@ -149,7 +149,7 @@ struct PlaylistPage: View {
 
     private func toggleLibrary(_ playlist: Playlist) {
         guard let saved = libraryState(playlist) else { return }
-        model.edits.setSaved(playlist.playlistId, !saved, title: playlist.title)
+        model.setSaved(playlist.playlistId, !saved, title: playlist.title)
     }
 
     @ViewBuilder private func moreMenu(_ playlist: Playlist) -> some View {
@@ -239,6 +239,14 @@ struct PlaylistPage: View {
     /// Takes the songs out of the page at once and out of the playlist on YouTube Music,
     /// putting them back if YouTube refuses.
     private func remove(_ removed: [Track]) {
+        guard let playlist else { return }
+        let what = removed.count == 1 ? "\u{201C}\(removed[0].title)\u{201D}" : "\(removed.count) songs"
+        model.confirm("Remove \(what) from \u{201C}\(playlist.title)\u{201D}?",
+                      message: "They're removed from the playlist on YouTube Music too.", button: "Remove",
+                      if: model.settings.asksBeforeRemovingSongs) { removeNow(removed) }
+    }
+
+    private func removeNow(_ removed: [Track]) {
         guard let playlist else { return }
         let entries = Set(removed.compactMap(\.setVideoId))
         guard !entries.isEmpty else { return }
@@ -566,7 +574,14 @@ struct TrackRow: View {
         .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(background))
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onTapGesture(count: 2, perform: onPlay)
+        .onTapGesture(count: 2) {
+            // Settings → Playback → Double-click a song.
+            if model.settings.doubleClick == .song {
+                model.play([track], startAt: 0, from: track.title)
+            } else {
+                onPlay()
+            }
+        }
         .simultaneousGesture(TapGesture().onEnded(onSelect))
         .contextMenu { menuItems }
     }

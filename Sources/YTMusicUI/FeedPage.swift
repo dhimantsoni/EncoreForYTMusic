@@ -119,7 +119,19 @@ struct ChipButton: View {
 /// of songs, or mood and genre buttons. The untitled Explore grid shows as four tiles.
 struct ShelfView: View {
     let model: AppModel
-    let shelf: ShelfContent
+    private let raw: ShelfContent
+
+    init(model: AppModel, shelf: ShelfContent) {
+        self.model = model
+        raw = shelf
+    }
+
+    /// Without music videos or podcasts when Settings hides them.
+    private var shelf: ShelfContent {
+        var shelf = raw
+        shelf.items = shelf.items.filter { model.settings.shows($0) }
+        return shelf
+    }
 
     @State private var firstVisible: Int?
     @State private var width: CGFloat = 800
@@ -127,7 +139,9 @@ struct ShelfView: View {
     private var isTopTiles: Bool { shelf.title.isEmpty && !shelf.buttons.isEmpty }
 
     var body: some View {
-        if isTopTiles {
+        if !raw.items.isEmpty && shelf.items.isEmpty {
+            // Everything in it is hidden.
+        } else if isTopTiles {
             ExploreTiles(buttons: shelf.buttons)
                 .padding(.horizontal, 28)
         } else {

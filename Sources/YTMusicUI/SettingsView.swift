@@ -83,6 +83,34 @@ private struct GeneralSettings: View {
                 SettingLabel("Add songs you play to your YouTube history",
                              "After 10 seconds of a song. YouTube uses your history for Home and your mixes.")
             }
+            Section("When you close the window") {
+                Toggle(isOn: $settings.quitsOnClose) {
+                    SettingLabel("Quit Encore", "When off, the music keeps playing and clicking Encore in the Dock brings the window back.")
+                }
+            }
+            Section("Hide") {
+                Toggle(isOn: $settings.hidesVideos) {
+                    SettingLabel("Music videos", "Left out of Home, Explore, search, artist pages and lists. Searching for Videos still finds them.")
+                }
+                Toggle(isOn: $settings.hidesPodcasts) {
+                    SettingLabel("Podcasts", "Podcasts and episodes are left out the same way.")
+                }
+            }
+            Section {
+                Toggle("Removing songs from a playlist", isOn: $settings.asksBeforeRemovingSongs)
+                Toggle("Removing from your library", isOn: $settings.asksBeforeRemovingFromLibrary)
+            } header: {
+                Text("Ask before")
+            } footer: {
+                Text("Deleting a playlist always asks.").foregroundStyle(.secondary)
+            }
+            Section("Notifications") {
+                Toggle(isOn: $settings.notifiesOnSongChange) {
+                    SettingLabel("Show a notification when the song changes", "With the artwork. macOS asks for permission the first time.")
+                }
+                Toggle("Only when Encore isn't in front", isOn: $settings.notifiesOnlyInBackground)
+                    .disabled(!settings.notifiesOnSongChange)
+            }
             Section("Updates") {
                 Toggle(isOn: $updater.checksAutomatically) {
                     SettingLabel("Check for updates automatically", "Once a day, including pre-releases.")
@@ -163,6 +191,18 @@ private struct PlaybackSettings: View {
                     }
                 }
                 .disabled(!settings.crossfades)
+            }
+            Section("Songs") {
+                Picker("Double-click a song", selection: $settings.doubleClick) {
+                    Text("Plays the list from there").tag(DoubleClickAction.list)
+                    Text("Plays only that song").tag(DoubleClickAction.song)
+                }
+                Toggle(isOn: $settings.skipsDisliked) {
+                    SettingLabel("Skip songs you disliked", "They're passed over in albums, playlists and autoplay, unless you pick one yourself.")
+                }
+                Toggle(isOn: $settings.resumesAtLaunch) {
+                    SettingLabel("Resume where you left off", "At launch, the last song, its position and your queue come back, paused.")
+                }
             }
             Section("Lyrics") {
                 LabeledContent("Text size") {

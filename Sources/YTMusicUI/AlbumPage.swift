@@ -109,7 +109,7 @@ struct AlbumPage: View {
 
     private func toggleLibrary(_ album: Album) {
         guard let id = album.playlistId, let saved = libraryState(album) else { return }
-        model.edits.setSaved(id, !saved, title: album.title)
+        model.setSaved(id, !saved, title: album.title)
     }
 
     /// Album tracks come with play counts ("31M plays"), shown in the Plays column.

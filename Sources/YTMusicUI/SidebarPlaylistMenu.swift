@@ -51,7 +51,7 @@ struct SidebarPlaylistMenu: View {
                 Button("Edit details…") { editDetails() }
                 Button("Delete playlist…") { onDelete(playlist) }
             } else {
-                Button("Remove from library") { model.edits.setSaved(id, false, title: title) }
+                Button("Remove from library") { model.setSaved(id, false, title: title) }
             }
             Divider()
             Button("Copy playlist link") {
