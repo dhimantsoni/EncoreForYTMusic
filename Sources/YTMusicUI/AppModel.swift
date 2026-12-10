@@ -77,6 +77,8 @@ public final class AppModel {
 
     /// Whether the now-playing view covers the window.
     public var isNowPlayingOpen = false
+    /// The sidebar is collapsed, so the window's buttons sit over the page's title row.
+    var isSidebarHidden = false
     public var isLyricsOpen = false
     public var isQueueOpen = false
 

@@ -18,6 +18,7 @@ public struct MainWindow: View {
     @Bindable var model: AppModel
     @State private var search = ""
     @State private var isSearching = false
+    @State private var columns = NavigationSplitViewVisibility.automatic
     /// The page keeps at least this much beside the side panel (the capsule is ~680pt wide).
     private static let minPageWidth: CGFloat = 740
 
@@ -35,7 +36,7 @@ public struct MainWindow: View {
     public init(model: AppModel) { self.model = model }
 
     public var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             Sidebar(model: model, selection: $model.sidebarSelection)
                 .navigationSplitViewColumnWidth(min: 170, ideal: Self.savedSidebarWidth, max: 380)
                 // Remembers the width you drag the sidebar to.
@@ -109,6 +110,12 @@ public struct MainWindow: View {
         // The ∞ switch in Playing next is the same setting as Settings → Autoplay.
         .onChange(of: model.engine.autoplay) { _, on in model.settings.autoplay = on }
         .modifier(HidesToolbar(hidden: model.isNowPlayingOpen))
+        .onChange(of: columns, initial: true) { _, c in model.isSidebarHidden = c == .detailOnly }
+        #if DEBUG
+        .onAppear { // YTM_SIDEBAR=0 starts with the sidebar hidden, =1 shown
+            if let v = ProcessInfo.processInfo.environment["YTM_SIDEBAR"] { columns = v == "0" ? .detailOnly : .all }
+        }
+        #endif
         .overlay {
             if model.isNowPlayingOpen {
                 // Grows up out of the capsule at the bottom of the window.
