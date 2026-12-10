@@ -283,6 +283,69 @@ public final class AppSettings {
         if !highQuality { applyQuality() }
     }
 
+    /// Reads every setting again from UserDefaults, after a profile switch or an import
+    /// changed them there. Same reads as `init`.
+    func reload() {
+        let oldQuality = highQuality
+        // Before 0.0.6 this was a Home / Last page switch.
+        startPage = defaults.string(forKey: Key.startPage) ?? (defaults.bool(forKey: Key.startsOnLastPage) ? "last" : "home")
+        songColumns = Set((defaults.stringArray(forKey: Key.songColumns) ?? SongColumn.allCases.map(\.rawValue))
+            .compactMap(SongColumn.init(rawValue:)))
+        headerSize = defaults.string(forKey: Key.headerSize).flatMap(HeaderSize.init(rawValue:)) ?? .large
+        func load<T: RawRepresentable<String>>(_ key: String, _ fallback: T) -> T {
+            UserDefaults.standard.string(forKey: key).flatMap(T.init(rawValue:)) ?? fallback
+        }
+        playerBarPosition = load(Key.playerBarPosition, PlayerBarPosition.floating)
+        playerBarSize = load(Key.playerBarSize, PlayerBarSize.regular)
+        progressStyle = load(Key.progressStyle, ProgressStyle.line)
+        artworkClick = load(Key.artworkClick, PlayerBarClick.nowPlaying)
+        titleClick = load(Key.titleClick, PlayerBarClick.album)
+        lyricsTextSize = defaults.object(forKey: Key.lyricsTextSize) as? Int ?? 2
+        lyricsAlignment = load(Key.lyricsAlignment, LyricsAlignment.left)
+        lyricsHighlight = load(Key.lyricsHighlight, LyricsHighlight.white)
+        lyricsExtra = load(Key.lyricsExtra, LyricsExtra.none)
+        lyricsBlur = defaults.object(forKey: Key.lyricsBlur) as? Int ?? 2
+        showsExplicit = defaults.bool(forKey: Key.showsExplicit)
+        quitsOnClose = defaults.bool(forKey: Key.quitsOnClose)
+        hidesVideos = defaults.bool(forKey: Key.hidesVideos)
+        hidesPodcasts = defaults.bool(forKey: Key.hidesPodcasts)
+        asksBeforeRemovingSongs = defaults.bool(forKey: Key.asksBeforeRemovingSongs)
+        asksBeforeRemovingFromLibrary = defaults.bool(forKey: Key.asksBeforeRemovingFromLibrary)
+        notifiesOnSongChange = defaults.bool(forKey: Key.notifiesOnSongChange)
+        notifiesOnlyInBackground = defaults.bool(forKey: Key.notifiesOnlyInBackground)
+        miniPlayerStyle = load(Key.miniPlayerStyle, MiniPlayerStyle.compact)
+        miniPlayerButtons = defaults.stringArray(forKey: Key.miniPlayerButtons)
+            .map { Set($0.compactMap(MiniPlayerButton.init(rawValue:))) } ?? MiniPlayerButton.standard
+        miniPlayerLyrics = load(Key.miniPlayerLyrics, MiniPlayerLyrics.line)
+        miniPlayerOnTop = defaults.bool(forKey: Key.miniPlayerOnTop)
+        doubleClick = load(Key.doubleClick, DoubleClickAction.list)
+        skipsDisliked = defaults.bool(forKey: Key.skipsDisliked)
+        resumesAtLaunch = defaults.bool(forKey: Key.resumesAtLaunch)
+        keepsRecentSearches = defaults.bool(forKey: Key.keepsRecentSearches)
+        addsPlaysToHistory = defaults.bool(forKey: Key.addsPlaysToHistory)
+        highQuality = defaults.bool(forKey: Key.highQuality)
+        prefersSongs = defaults.bool(forKey: Key.prefersSongs)
+        volumeStep = defaults.double(forKey: Key.volumeStep)
+        crossfades = defaults.bool(forKey: Key.crossfades)
+        crossfadeSeconds = defaults.double(forKey: Key.crossfadeSeconds)
+        keepsAlbumsGapless = defaults.bool(forKey: Key.keepsAlbumsGapless)
+        crossfadesOnSkip = defaults.bool(forKey: Key.crossfadesOnSkip)
+        wordByWordLyrics = defaults.bool(forKey: Key.wordByWordLyrics)
+        equalizer = defaults.data(forKey: Key.equalizer).flatMap { try? JSONDecoder().decode(Equalizer.self, from: $0) } ?? Equalizer()
+        eqCustomPresets = defaults.data(forKey: Key.eqPresets).flatMap { try? JSONDecoder().decode([EQPreset].self, from: $0) } ?? []
+        playbackSpeed = defaults.double(forKey: Key.playbackSpeed)
+        speedOnlyForPodcasts = defaults.bool(forKey: Key.speedOnlyForPodcasts)
+        keepsPitch = defaults.bool(forKey: Key.keepsPitch)
+        sleepFadesOut = defaults.bool(forKey: Key.sleepFadesOut)
+        engine.equalizer = equalizer
+        engine.keepsPitch = keepsPitch
+        applySpeed()
+        applyCrossfade()
+        engine.autoplay = defaults.bool(forKey: Key.autoplay)
+        engine.prefersSongs = prefersSongs
+        if highQuality != oldQuality { applyQuality() }
+    }
+
     /// Rebuilds the stream resolver, after the quality or the sign-in changed.
     func refreshResolver() { applyQuality() }
 

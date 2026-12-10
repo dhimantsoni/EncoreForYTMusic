@@ -179,6 +179,116 @@ struct NowPlayingIntent: AppIntent {
 // MARK: - Siri phrases
 
 /// Up to ten; Previous Song is in Shortcuts only.
+// MARK: - Profiles and themes
+
+/// One of your Encore profiles (Settings → Profiles).
+struct ProfileEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Profile"
+    static let defaultQuery = ProfileQuery()
+
+    let id: String
+    let name: String
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+struct ProfileQuery: EntityStringQuery {
+    @MainActor
+    private func all() async throws -> [ProfileEntity] {
+        try await model().profiles.profiles.map { ProfileEntity(id: $0.id.uuidString, name: $0.name) }
+    }
+
+    func entities(for identifiers: [String]) async throws -> [ProfileEntity] {
+        try await all().filter { identifiers.contains($0.id) }
+    }
+
+    func entities(matching string: String) async throws -> [ProfileEntity] {
+        try await all().filter { $0.name.localizedCaseInsensitiveContains(string) }
+    }
+
+    func suggestedEntities() async throws -> [ProfileEntity] { try await all() }
+}
+
+struct SwitchProfileIntent: AppIntent {
+    static let title: LocalizedStringResource = "Switch Encore Profile"
+    static let description = IntentDescription("Switches Encore to one of your profiles.")
+
+    @Parameter(title: "Profile") var profile: ProfileEntity
+
+    static var parameterSummary: some ParameterSummary { Summary("Switch Encore to \(\.$profile)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let model = try await model()
+        if let id = UUID(uuidString: profile.id) { model.profiles.switchTo(id) }
+        return .result(dialog: "Encore is using \(profile.name).")
+    }
+}
+
+/// A theme: Encore's own (Encore, Midnight, Paper) or one you saved.
+struct ThemeEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Theme"
+    static let defaultQuery = ThemeQuery()
+
+    let id: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(id)") }
+}
+
+struct ThemeQuery: EntityStringQuery {
+    @MainActor
+    private func all() async throws -> [ThemeEntity] {
+        let themes = try await model().themes
+        return (Theme.presets.map(\.name) + themes.saved.map(\.name)).map(ThemeEntity.init(id:))
+    }
+
+    func entities(for identifiers: [String]) async throws -> [ThemeEntity] {
+        try await all().filter { identifiers.contains($0.id) }
+    }
+
+    func entities(matching string: String) async throws -> [ThemeEntity] {
+        try await all().filter { $0.id.localizedCaseInsensitiveContains(string) }
+    }
+
+    func suggestedEntities() async throws -> [ThemeEntity] { try await all() }
+}
+
+struct SetThemeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Set Encore Theme"
+    static let description = IntentDescription("Changes Encore's theme.")
+
+    @Parameter(title: "Theme") var theme: ThemeEntity
+
+    static var parameterSummary: some ParameterSummary { Summary("Set Encore's theme to \(\.$theme)") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        try await model().themes.select(theme.id)
+        return .result(dialog: "Encore's theme is \(theme.id).")
+    }
+}
+
+/// System Settings → Focus → Focus filters → Encore: a profile while that Focus is on.
+/// When the Focus ends, macOS runs this again with no profile, and Encore goes back.
+struct EncoreFocusFilter: SetFocusFilterIntent {
+    static let title: LocalizedStringResource = "Encore Profile"
+    static let description = IntentDescription("Switches Encore to a profile while this Focus is on.")
+
+    @Parameter(title: "Profile") var profile: ProfileEntity?
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(profile?.name ?? "Choose a profile")")
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let model = try await model()
+        model.profiles.focusChanged(to: profile.flatMap { UUID(uuidString: $0.id) })
+        return .result()
+    }
+}
+
+/// Siri's phrases (macOS allows ten). Dislike Song is still a Shortcuts action; give it a
+/// phrase of your own there.
 struct EncoreShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: PlayMusicIntent(), phrases: [
@@ -203,9 +313,6 @@ struct EncoreShortcuts: AppShortcutsProvider {
             "Like this song in \(.applicationName)",
             "Like the song in \(.applicationName)",
         ], shortTitle: "Like Song", systemImageName: "heart")
-        AppShortcut(intent: DislikeSongIntent(), phrases: [
-            "Dislike this song in \(.applicationName)",
-        ], shortTitle: "Dislike Song", systemImageName: "hand.thumbsdown")
         AppShortcut(intent: StartRadioIntent(), phrases: [
             "Start a radio in \(.applicationName)",
             "Start radio in \(.applicationName)",
@@ -214,6 +321,11 @@ struct EncoreShortcuts: AppShortcutsProvider {
             "Add this song to \(\.$playlist) in \(.applicationName)",
             "Add this song to a playlist in \(.applicationName)",
         ], shortTitle: "Add to Playlist", systemImageName: "text.badge.plus")
+        AppShortcut(intent: SwitchProfileIntent(), phrases: [
+            "Switch \(.applicationName) to \(\.$profile)",
+            "Use the \(\.$profile) profile in \(.applicationName)",
+            "Switch \(.applicationName) profile",
+        ], shortTitle: "Switch Profile", systemImageName: "person.2.crop.square.stack")
         AppShortcut(intent: NowPlayingIntent(), phrases: [
             "What's playing in \(.applicationName)",
             "What song is this in \(.applicationName)",
