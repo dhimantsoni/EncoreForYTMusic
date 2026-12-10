@@ -109,6 +109,7 @@ struct AppearanceSettings: View {
             }
         }
         .formStyle(.grouped)
+        .settingsPage()
         .alert("Save as theme", isPresented: $naming) {
             TextField("Name", text: $newName)
             Button("Cancel", role: .cancel) {}

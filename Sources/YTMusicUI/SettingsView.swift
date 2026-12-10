@@ -46,7 +46,7 @@ public struct SettingsView: View {
 }
 
 /// A setting's name with a short grey line under it.
-private struct SettingLabel: View {
+struct SettingLabel: View {
     let title: String
     let detail: String
 
@@ -97,7 +97,7 @@ private struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPage()
         .onChange(of: settings.keepsRecentSearches) { _, keep in if !keep { model.clearRecentSearches() } }
     }
 }
@@ -165,6 +165,41 @@ private struct PlaybackSettings: View {
                 .disabled(!settings.crossfades)
             }
             Section("Lyrics") {
+                LabeledContent("Text size") {
+                    HStack(spacing: 8) {
+                        Image(systemName: "textformat.size.smaller").foregroundStyle(.secondary)
+                        Slider(value: Binding(get: { Double(settings.lyricsTextSize) },
+                                              set: { settings.lyricsTextSize = Int($0.rounded()) }),
+                               in: 0...4, step: 1)
+                            .frame(width: 140)
+                        Image(systemName: "textformat.size.larger").foregroundStyle(.secondary)
+                    }
+                }
+                Picker("Alignment", selection: $settings.lyricsAlignment) {
+                    Text("Left").tag(LyricsAlignment.left)
+                    Text("Center").tag(LyricsAlignment.center)
+                }
+                .pickerStyle(.segmented)
+                Picker("Line being sung", selection: $settings.lyricsHighlight) {
+                    Text("White").tag(LyricsHighlight.white)
+                    Text("Accent color").tag(LyricsHighlight.accent)
+                    Text("From artwork").tag(LyricsHighlight.artwork)
+                }
+                .pickerStyle(.segmented)
+                LabeledContent("Blur other lines") {
+                    Slider(value: Binding(get: { Double(settings.lyricsBlur) },
+                                          set: { settings.lyricsBlur = Int($0.rounded()) }),
+                           in: 0...3, step: 1)
+                        .frame(width: 196)
+                }
+                Picker(selection: $settings.lyricsExtra) {
+                    Text("Nothing").tag(LyricsExtra.none)
+                    Text("Romanization").tag(LyricsExtra.romanization)
+                    Text("Translation").tag(LyricsExtra.translation)
+                } label: {
+                    SettingLabel("Under each line",
+                                 "Romanization spells lyrics in other scripts (Hindi, Japanese, …) in Latin letters. Translation uses Apple's on-device translation into your Mac's language; macOS may ask to download the language first. Nothing is sent anywhere.")
+                }
                 Toggle(isOn: $settings.wordByWordLyrics) {
                     SettingLabel("Word-by-word lyrics",
                                  "Words light up as they're sung, from Better Lyrics. Sends each song's title, artist, album and length to Better Lyrics; when it doesn't have a song, YouTube Music's lyrics are used.")
@@ -184,7 +219,7 @@ private struct PlaybackSettings: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPage()
         .onAppear {
             savedKey = BetterLyrics.apiKey ?? ""
             apiKey = savedKey
@@ -239,7 +274,7 @@ private struct AccountSettings: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPage()
         .task(id: model.signInChanges) { await check() }
         .confirmationDialog("Sign out of YouTube Music in Encore?", isPresented: $confirmsSignOut) {
             Button("Sign out", role: .destructive) { model.signOut() }
@@ -361,7 +396,7 @@ private struct StorageSettings: View {
             }
         }
         .formStyle(.grouped)
-        .fixedSize(horizontal: false, vertical: true)
+        .settingsPage()
         .task {
             await refreshStreams()
             await refreshTool()
@@ -442,5 +477,14 @@ private struct StorageSettings: View {
         } catch {
             update = .failed(error.localizedDescription)
         }
+    }
+}
+
+extension View {
+    /// A Settings tab as tall as its content, but never taller than the screen: longer
+    /// tabs scroll instead of running off the bottom.
+    func settingsPage() -> some View {
+        let screen = NSScreen.main?.visibleFrame.height ?? 800
+        return frame(maxHeight: screen - 140).fixedSize(horizontal: false, vertical: true)
     }
 }

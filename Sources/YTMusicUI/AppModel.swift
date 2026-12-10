@@ -240,7 +240,7 @@ public final class AppModel {
 
     /// YTM_SNAPSHOT=<dir> writes the window to PNGs a few times (for design review);
     /// YTM_PLAY=liked plays the first liked song (YTM_PLAY="song:<search>", the first song found); YTM_EXPAND=1 opens the now-playing view;
-    /// YTM_PANEL=lyrics|queue presses the capsule's Lyrics or Playing next button.
+    /// YTM_PANEL=lyrics|queue presses the capsule's Lyrics or Playing next button; YTM_PAUSE=1 pauses once it starts.
     public func debugHooks() async {
         let env = ProcessInfo.processInfo.environment
         var tracks: [Track]?
@@ -253,6 +253,10 @@ public final class AppModel {
         }
         if let tracks, !tracks.isEmpty {
             play(tracks, startAt: 0, from: env["YTM_PLAY"] == "liked" ? "Liked music" : "Search")
+            if env["YTM_PAUSE"] != nil { // loads the song but pauses as soon as it starts
+                for _ in 0..<100 where engine.state != .playing { try? await Task.sleep(for: .milliseconds(50)) }
+                engine.pause()
+            }
             if let panel = env["YTM_PANEL"] { // lyrics | queue: what the capsule's buttons do
                 try? await Task.sleep(for: .seconds(2))
                 togglePanel(lyrics: panel == "lyrics")

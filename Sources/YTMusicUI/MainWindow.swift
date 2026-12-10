@@ -19,6 +19,13 @@ public struct MainWindow: View {
     @State private var isSearching = false
     /// The page keeps at least this much beside the side panel (the capsule is ~680pt wide).
     private static let minPageWidth: CGFloat = 740
+
+    private var playerBar: some View {
+        MiniPlayerCapsule(engine: model.engine, isLyricsOpen: $model.isLyricsOpen,
+                          isQueueOpen: $model.isQueueOpen, onExpand: openNowPlaying,
+                          onPanel: { model.togglePanel(lyrics: $0) },
+                          edits: model.isSignedIn ? model.edits : nil, model: model)
+    }
     private static var savedSidebarWidth: CGFloat {
         let w = UserDefaults.standard.double(forKey: "sidebarWidth")
         return w >= 170 ? w : 220
@@ -50,16 +57,30 @@ public struct MainWindow: View {
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // A docked player bar takes its own strip, so pages scroll clear of it.
+                        // At the top it sits in the title bar row; pages start below it.
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            if model.settings.playerBarPosition == .top {
+                                Color.clear.frame(height: max(0, DockedPlayerBar.height(model.settings.playerBarSize) - geo.safeAreaInsets.top))
+                            }
+                        }
+                        .overlay(alignment: .top) {
+                            if model.settings.playerBarPosition == .top {
+                                playerBar.ignoresSafeArea(.container, edges: .top)
+                            }
+                        }
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            if model.settings.playerBarPosition == .bottom { playerBar }
+                        }
                         // Blurred artwork or moving colors (Settings → Appearance), behind the page.
                         .backgroundPreferenceValue(PageArtworkKey.self) { art in
                             PageBackdrop(page: art, track: model.engine.currentTrack)
                         }
-                        MiniPlayerCapsule(engine: model.engine, isLyricsOpen: $model.isLyricsOpen,
-                                          isQueueOpen: $model.isQueueOpen, onExpand: openNowPlaying,
-                                          onPanel: { model.togglePanel(lyrics: $0) },
-                                          edits: model.isSignedIn ? model.edits : nil, model: model)
-                            .padding(.horizontal, 24)
-                            .padding(.bottom, 18)
+                        if model.settings.playerBarPosition == .floating {
+                            playerBar
+                                .padding(.horizontal, 24)
+                                .padding(.bottom, 18)
+                        }
                         // "Added to …" and other notices, just above the capsule.
                         NoticeView(edits: model.edits)
                             .padding(.bottom, 88)
@@ -112,6 +133,7 @@ public struct MainWindow: View {
         .themed(model.themes.theme)
         .environment(\.songColumns, model.settings.songColumns)
         .environment(\.headerSize, model.settings.headerSize)
+        .environment(\.lyricsLook, model.settings.lyricsLook)
         .task {
             model.themes.applyLook()
             SpaceToPlay.install { [engine = model.engine] in engine.togglePlayPause() }
