@@ -170,7 +170,7 @@ public final class ThemeStore {
     /// True once you change something after picking a theme.
     public var isCustom: Bool { theme != named(baseName) }
 
-    private static let themeKey = "theme", nameKey = "themeName"
+    static let themeKey = "theme", nameKey = "themeName"
 
     public init() {
         let d = UserDefaults.standard
@@ -178,6 +178,14 @@ public final class ThemeStore {
         baseName = d.string(forKey: Self.nameKey) ?? "Encore"
         loadSaved()
         applyLook()
+    }
+
+    /// Reads the theme again (after a profile switch or an import), and the saved themes.
+    func reload() {
+        let d = UserDefaults.standard
+        theme = d.data(forKey: Self.themeKey).flatMap { try? JSONDecoder().decode(Theme.self, from: $0) } ?? .encore
+        baseName = d.string(forKey: Self.nameKey) ?? "Encore"
+        loadSaved()
     }
 
     /// The preset or saved theme called `name`.

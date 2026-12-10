@@ -5,6 +5,7 @@
 //  Created by Dhimant Soni on 12/3/26.
 //
 
+import AppIntents
 import SwiftUI
 import YTMusicUI
 
@@ -12,6 +13,11 @@ import YTMusicUI
 struct EncoreApp: App {
     @State private var model = AppModel()
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+
+    init() {
+        // Lets Siri know the profile and playlist names its phrases can use.
+        EncoreShortcuts.updateAppShortcutParameters()
+    }
 
     var body: some Scene {
         WindowGroup(id: "main") {

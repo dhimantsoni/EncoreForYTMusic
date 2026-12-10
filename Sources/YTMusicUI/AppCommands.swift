@@ -79,6 +79,8 @@ private struct MenuItems: View {
         Button(model.isQueueOpen ? "Hide playing next" : "Playing next") { model.togglePanel(lyrics: false) }
             .keyboardShortcut(model.shortcuts.menu(.playingNext))
         Divider()
+        ProfileMenu(profiles: model.profiles)
+        Divider()
     }
 
     @ViewBuilder private var songItems: some View {
