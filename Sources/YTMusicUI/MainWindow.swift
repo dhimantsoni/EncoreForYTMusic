@@ -109,7 +109,7 @@ public struct MainWindow: View {
         .onChange(of: model.searchRequest) { isSearching = true }
         // The ∞ switch in Playing next is the same setting as Settings → Autoplay.
         .onChange(of: model.engine.autoplay) { _, on in model.settings.autoplay = on }
-        .modifier(HidesToolbar(hidden: model.isNowPlayingOpen))
+        .modifier(HidesToolbar(hidden: model.isNowPlayingOpen || model.isKaraokeOpen))
         .onChange(of: columns, initial: true) { _, c in model.isSidebarHidden = c == .detailOnly }
         #if DEBUG
         .onAppear { // YTM_SIDEBAR=0 starts with the sidebar hidden, =1 shown
@@ -127,8 +127,19 @@ public struct MainWindow: View {
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.86), value: model.isNowPlayingOpen)
+        .overlay {
+            if model.isKaraokeOpen {
+                KaraokeView(model: model) { model.isKaraokeOpen = false }
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.3), value: model.isKaraokeOpen)
         .sheet(item: $model.playlistSheet) { mode in
             PlaylistSheet(model: model, mode: mode)
+        }
+        .sheet(item: $model.shareCardTrack) { track in
+            ShareCardSheet(track: track, model: model)
         }
         // A theme file opened in Finder is added and chosen, and Appearance opens to show it.
         .onOpenURL { url in

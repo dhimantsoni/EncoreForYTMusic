@@ -22,6 +22,8 @@ public final class AppModel {
     /// Songs for the New playlist sheet, while it's open.
     /// New playlist… or Edit details…, while its sheet is up.
     public var playlistSheet: PlaylistSheetMode?
+    /// ⋯ → Share card…: the song a share card is being made for.
+    public var shareCardTrack: Track?
     /// Set by a page while songs it can remove are selected (your playlist, History):
     /// Song → Remove… (Delete).
     public var removeSelection: SelectionRemoval?
@@ -84,6 +86,8 @@ public final class AppModel {
 
     /// Whether the now-playing view covers the window.
     public var isNowPlayingOpen = false
+    /// View → Karaoke: the lyrics big across the whole window.
+    public var isKaraokeOpen = false
     /// The sidebar is collapsed, so the window's buttons sit over the page's title row.
     var isSidebarHidden = false
     public var isLyricsOpen = false
@@ -315,6 +319,10 @@ public final class AppModel {
             if env["YTM_PAUSE"] != nil { // loads the song but pauses as soon as it starts
                 for _ in 0..<100 where engine.state != .playing { try? await Task.sleep(for: .milliseconds(50)) }
                 engine.pause()
+            }
+            if env["YTM_KARAOKE"] != nil { isKaraokeOpen = true } // opens karaoke
+            if let folder = env["YTM_SHARECARD"], let track = engine.currentTrack { // writes every share card style
+                await ShareCardView.debugRender(track, model: self, to: folder)
             }
             if let panel = env["YTM_PANEL"] { // lyrics | queue: what the capsule's buttons do
                 try? await Task.sleep(for: .seconds(2))
