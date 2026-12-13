@@ -330,7 +330,7 @@ public final class AppModel {
             }
             if env["YTM_KARAOKE"] != nil { // opens karaoke, and says whether the menu item would be on
                 for _ in 0..<60 where lyrics.status(for: tracks[0].videoId) == .loading { try? await Task.sleep(for: .milliseconds(250)) }
-                print("karaoke: word lyrics", hasWordLyrics, "song:", engine.currentTrack?.title ?? "-"); fflush(stdout)
+                print("karaoke: word lyrics", hasWordLyrics, "song:", engine.currentTrack?.title ?? "-", engine.currentTrack?.videoId ?? "-", engine.currentTrack?.album?.name ?? "-", engine.duration ?? 0); fflush(stdout)
                 isKaraokeOpen = true
             }
             if let folder = env["YTM_SHARECARD"], let track = engine.currentTrack { // writes every share card style

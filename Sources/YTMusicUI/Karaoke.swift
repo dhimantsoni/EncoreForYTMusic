@@ -67,7 +67,7 @@ struct KaraokeView: View {
                 KaraokeLines(engine: engine, lyrics: lyrics, size: size.points)
             default:
                 // The next song may not have them; karaoke stays open for the one after.
-                message("This song doesn't have word-by-word lyrics")
+                message("Karaoke is not available for this song")
             }
         } else {
             message("Play a song to sing along")

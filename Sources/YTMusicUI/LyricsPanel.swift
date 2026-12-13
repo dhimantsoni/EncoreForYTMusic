@@ -245,8 +245,6 @@ struct LyricLineView: View {
     let clock: () -> TimeInterval
     let action: () -> Void
 
-    @SwiftUI.State private var hovering = false
-
     private var opacity: Double {
         switch state {
         case .current: 1
@@ -286,14 +284,10 @@ struct LyricLineView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: Alignment(horizontal: edge, vertical: .center))
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(.white.opacity(hovering ? 0.08 : 0)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.35), value: state)
-        .animation(.easeOut(duration: 0.12), value: hovering)
     }
 
     /// The line being sung lights up word by word when it has word timing; otherwise
