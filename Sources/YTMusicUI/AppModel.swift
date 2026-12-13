@@ -22,6 +22,8 @@ public final class AppModel {
     /// Songs for the New playlist sheet, while it's open.
     /// New playlist… or Edit details…, while its sheet is up.
     public var playlistSheet: PlaylistSheetMode?
+    /// ⋯ → Share card…: the song a share card is being made for.
+    public var shareCardTrack: Track?
     /// Set by a page while songs it can remove are selected (your playlist, History):
     /// Song → Remove… (Delete).
     public var removeSelection: SelectionRemoval?
@@ -84,6 +86,14 @@ public final class AppModel {
 
     /// Whether the now-playing view covers the window.
     public var isNowPlayingOpen = false
+    /// View → Karaoke: the lyrics big across the whole window.
+    public var isKaraokeOpen = false
+
+    /// Karaoke is only for songs whose lyrics are timed word by word.
+    var hasWordLyrics: Bool {
+        guard let track = engine.currentTrack, case .timed(let lyrics) = lyrics.status(for: track.videoId) else { return false }
+        return lyrics.isWordTimed
+    }
     /// The sidebar is collapsed, so the window's buttons sit over the page's title row.
     var isSidebarHidden = false
     public var isLyricsOpen = false
@@ -204,9 +214,11 @@ public final class AppModel {
             self?.settings.reload()
             self?.themes.reload()
         }
-        engine.onTrackChange = {
-            reporter.songStarted($0); behaviour.songChanged($0)
+        engine.onTrackChange = { [weak self] track in
+            reporter.songStarted(track); behaviour.songChanged(track)
             settings.applySpeed(); sleepTimer.songChanged()
+            // Fetched up front so View → Karaoke knows whether the song has word-by-word lyrics.
+            if let track, let self { Task { await self.lyrics.load(track, duration: nil) } }
         }
         Self.current = self
         if ProcessInfo.processInfo.environment["YTM_PLAY"] == nil { behaviour.restore() }
@@ -315,6 +327,14 @@ public final class AppModel {
             if env["YTM_PAUSE"] != nil { // loads the song but pauses as soon as it starts
                 for _ in 0..<100 where engine.state != .playing { try? await Task.sleep(for: .milliseconds(50)) }
                 engine.pause()
+            }
+            if env["YTM_KARAOKE"] != nil { // opens karaoke, and says whether the menu item would be on
+                for _ in 0..<60 where lyrics.status(for: tracks[0].videoId) == .loading { try? await Task.sleep(for: .milliseconds(250)) }
+                print("karaoke: word lyrics", hasWordLyrics, "song:", engine.currentTrack?.title ?? "-", engine.currentTrack?.videoId ?? "-", engine.currentTrack?.album?.name ?? "-", engine.duration ?? 0); fflush(stdout)
+                isKaraokeOpen = true
+            }
+            if let folder = env["YTM_SHARECARD"], let track = engine.currentTrack { // writes every share card style
+                await ShareCardView.debugRender(track, model: self, to: folder)
             }
             if let panel = env["YTM_PANEL"] { // lyrics | queue: what the capsule's buttons do
                 try? await Task.sleep(for: .seconds(2))

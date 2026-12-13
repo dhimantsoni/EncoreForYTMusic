@@ -13,7 +13,7 @@ import SwiftUI
 public enum ShortcutAction: String, CaseIterable, Sendable {
     case playPause, next, previous, stop, volumeUp, volumeDown, shuffle, changeRepeat
     case like, dislike, startRadio, goToAlbum, goToArtist, goToCurrentSong
-    case nowPlaying, lyrics, playingNext, miniPlayer
+    case nowPlaying, lyrics, playingNext, miniPlayer, karaoke
     case home, explore, liked, history, search, back
 
     var title: String {
@@ -36,6 +36,7 @@ public enum ShortcutAction: String, CaseIterable, Sendable {
         case .lyrics: "Lyrics"
         case .playingNext: "Playing next"
         case .miniPlayer: "Mini player"
+        case .karaoke: "Karaoke"
         case .home: "Home"
         case .explore: "Explore"
         case .liked: "Liked music"
@@ -49,7 +50,7 @@ public enum ShortcutAction: String, CaseIterable, Sendable {
     static let groups: [(String, [ShortcutAction])] = [
         ("Playback", [.playPause, .next, .previous, .stop, .volumeUp, .volumeDown, .shuffle, .changeRepeat]),
         ("Song", [.like, .dislike, .startRadio, .goToAlbum, .goToArtist, .goToCurrentSong]),
-        ("Windows and panels", [.nowPlaying, .lyrics, .playingNext, .miniPlayer]),
+        ("Windows and panels", [.nowPlaying, .lyrics, .playingNext, .miniPlayer, .karaoke]),
         ("Pages", [.home, .explore, .liked, .history, .search, .back]),
     ]
 
@@ -74,6 +75,7 @@ public enum ShortcutAction: String, CaseIterable, Sendable {
         case .lyrics: Shortcut(key: "u", keyCode: kVK_ANSI_U, modifiers: [.command, .option])
         case .playingNext: Shortcut(key: "q", keyCode: kVK_ANSI_Q, modifiers: [.command, .option])
         case .miniPlayer: Shortcut(key: "m", keyCode: kVK_ANSI_M, modifiers: [.command, .shift])
+        case .karaoke: Shortcut(key: "k", keyCode: kVK_ANSI_K, modifiers: [.command])
         case .home: Shortcut(key: "1", keyCode: kVK_ANSI_1, modifiers: [.command])
         case .explore: Shortcut(key: "2", keyCode: kVK_ANSI_2, modifiers: [.command])
         case .liked: Shortcut(key: "3", keyCode: kVK_ANSI_3, modifiers: [.command])

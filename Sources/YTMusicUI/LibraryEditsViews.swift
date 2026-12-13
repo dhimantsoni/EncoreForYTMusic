@@ -107,6 +107,8 @@ struct SongMenuItems: View {
                 .disabled(track.album?.id == nil)
             Button("Go to artist") { if let id = track.artists.first(where: { $0.id?.hasPrefix("UC") == true })?.id { go(.artist(id)) } }
                 .disabled(!track.artists.contains { $0.id?.hasPrefix("UC") == true })
+            Divider()
+            Button("Share card…") { model.shareCardTrack = track }
         }
     }
 
@@ -147,6 +149,7 @@ struct PlayingSongMenuItems: View {
         }
         ShareLink("Share…", item: link, subject: Text(track.title), message: Text("\(track.title) — \(track.artistLine)"))
         if let model {
+            Button("Share card…") { model.isNowPlayingOpen = false; model.isKaraokeOpen = false; model.shareCardTrack = track }
             Divider()
             SleepTimerMenu(timer: model.sleepTimer)
         }
