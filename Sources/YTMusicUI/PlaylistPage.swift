@@ -158,6 +158,15 @@ struct PlaylistPage: View {
             Button(saved ? "Remove from library" : "Add to library") { toggleLibrary(playlist) }
         }
         AddToPlaylistMenu(title: "Add all to playlist", tracks: shown, model: model, excluding: playlist.playlistId)
+        Divider()
+        if model.downloads.isCollectionDownloaded(playlist.playlistId) {
+            Button("Remove download") { model.downloads.removeCollection(playlist.playlistId) }
+        } else {
+            Button(isLikedMusic ? "Download liked music" : "Download playlist") {
+                model.downloads.downloadCollection(id: playlist.playlistId, kind: isLikedMusic ? .liked : .playlist,
+                                                   title: playlist.title, thumbnails: playlist.thumbnails, tracks: shown)
+            }
+        }
         if isEditable {
             Divider()
             Button("Edit details…") {
@@ -552,6 +561,7 @@ struct TrackRow: View {
                     .fontWeight(isCurrent ? .semibold : .regular)
                     .lineLimit(1)
                 if track.isExplicit { ExplicitBadge() }
+                DownloadMark(state: model.downloads.state(track.videoId))
             }
             Text(columns.contains(.artist) ? artistText : "").foregroundStyle(.secondary).lineLimit(1)
             Text(albumArtists == nil && columns.contains(.album) ? track.album?.name ?? "" : "")

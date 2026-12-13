@@ -13,7 +13,7 @@ import YTMusicKit
 public struct SidebarLayout: Codable, Equatable, Sendable {
     /// The sidebar's movable rows. Your albums, your artists and Playlists are sections.
     public enum Entry: String, Codable, CaseIterable, Sendable {
-        case home, explore, recentlyAdded, artists, albums, songs, liked, history, yourAlbums, yourArtists, playlists
+        case home, explore, recentlyAdded, artists, albums, songs, liked, history, downloads, yourAlbums, yourArtists, playlists
 
         var title: String {
             switch self {
@@ -44,6 +44,7 @@ public struct SidebarLayout: Codable, Equatable, Sendable {
             case .songs: .songs
             case .liked: .liked
             case .history: .history
+            case .downloads: .downloads
             case .yourAlbums, .yourArtists, .playlists: nil
             }
         }
@@ -52,7 +53,7 @@ public struct SidebarLayout: Codable, Equatable, Sendable {
         var group: String {
             switch self {
             case .home, .explore: ""
-            case .recentlyAdded, .artists, .albums, .songs, .liked, .history: "Library"
+            case .recentlyAdded, .artists, .albums, .songs, .liked, .history, .downloads: "Library"
             case .yourAlbums: "Your albums"
             case .yourArtists: "Your artists"
             case .playlists: "Playlists"
