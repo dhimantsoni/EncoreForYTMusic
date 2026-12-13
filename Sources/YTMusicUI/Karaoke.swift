@@ -10,9 +10,9 @@ import PlayerKit
 import SwiftUI
 import YTMusicKit
 
-/// View → Karaoke (⌘K): the lyrics big across the whole window. The line being sung fills
-/// word by word, the line before it fades above and the next two wait below. Songs timed
-/// only by line get their words spread across the line, so they fill too. Esc leaves.
+/// View → Karaoke (⌘K): the lyrics big across the whole window, for songs with word-by-word
+/// lyrics. The line being sung fills word by word, the line before it fades above and the
+/// next two wait below. Esc leaves.
 struct KaraokeView: View {
     let model: AppModel
     let close: () -> Void
@@ -63,9 +63,11 @@ struct KaraokeView: View {
         if let track = engine.currentTrack {
             switch model.lyrics.status(for: track.videoId) {
             case .loading: Color.clear
-            case .none: message("No lyrics for this song")
-            case .timed(let lyrics): KaraokeLines(engine: engine, lyrics: lyrics, size: size.points)
-            case .plain(let text, _): KaraokePlain(text: text, size: size.points)
+            case .timed(let lyrics) where lyrics.isWordTimed:
+                KaraokeLines(engine: engine, lyrics: lyrics, size: size.points)
+            default:
+                // The next song may not have them; karaoke stays open for the one after.
+                message("This song doesn't have word-by-word lyrics")
             }
         } else {
             message("Play a song to sing along")
@@ -153,7 +155,7 @@ private struct KaraokeLines: View {
             line(i - 1, scale: 0.55, opacity: 0.3)
             Group {
                 if lyrics.lines.indices.contains(i) {
-                    LyricLineView(line: Self.withWords(lyrics.lines[i]), state: playing ? .current : .currentPaused,
+                    LyricLineView(line: lyrics.lines[i], state: playing ? .current : .currentPaused,
                                   playing: playing, clock: clock) { engine.seek(to: lyrics.lines[i].start) }
                 } else {
                     // Before the first line: the song's intro.
@@ -189,52 +191,5 @@ private struct KaraokeLines: View {
         let t = engine.avPlayer.currentTime().seconds
         return t.isFinite ? t : 0
     }
-
-    /// A line timed only as a whole gets its words timed in proportion to their length, so it
-    /// still fills from left to right as it's sung.
-    static func withWords(_ line: TimedLyrics.Line) -> TimedLyrics.Line {
-        guard line.syllables.isEmpty, line.end > line.start else { return line }
-        var words: [String] = []
-        var word = ""
-        for ch in line.text {
-            word.append(ch)
-            if ch == " " { words.append(word); word = "" }
-        }
-        if !word.isEmpty { words.append(word) }
-        let total = Double(max(words.reduce(0) { $0 + $1.count }, 1))
-        // Sing across most of the line, leaving a breath at the end.
-        let span = (line.end - line.start) * 0.9
-        var t = line.start
-        var out = line
-        out.syllables = words.map { w in
-            let length = span * Double(w.count) / total
-            defer { t += length }
-            return TimedLyrics.Syllable(text: w, start: t, end: t + length)
-        }
-        return out
-    }
 }
 
-/// Untimed lyrics: big, centred, scrolled by hand.
-private struct KaraokePlain: View {
-    let text: String
-    let size: CGFloat
-
-    var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(spacing: size * 0.3) {
-                Text("These lyrics aren't timed, so scroll along.")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.5))
-                    .padding(.bottom, 10)
-                ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
-                    Text(line.isEmpty ? " " : line)
-                        .font(.system(size: (size * 0.75).rounded(), weight: .bold))
-                        .foregroundStyle(.white.opacity(0.9))
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 100)
-        }
-    }
-}

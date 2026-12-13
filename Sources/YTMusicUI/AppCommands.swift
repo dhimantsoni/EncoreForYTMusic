@@ -80,7 +80,7 @@ private struct MenuItems: View {
             .keyboardShortcut(model.shortcuts.menu(.playingNext))
         Button(model.isKaraokeOpen ? "Leave karaoke" : "Karaoke") { model.isKaraokeOpen.toggle() }
             .keyboardShortcut(model.shortcuts.menu(.karaoke))
-            .disabled(track == nil && !model.isKaraokeOpen)
+            .disabled(!model.hasWordLyrics && !model.isKaraokeOpen)
         Divider()
         ProfileMenu(profiles: model.profiles)
         Divider()

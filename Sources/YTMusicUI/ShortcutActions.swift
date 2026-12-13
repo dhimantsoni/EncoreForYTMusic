@@ -41,7 +41,7 @@ extension AppModel {
                 if let page = playingFromPage { isNowPlayingOpen = false; open(page) } else if track != nil { isNowPlayingOpen = true }
             case .nowPlaying: if track != nil || isNowPlayingOpen { isNowPlayingOpen.toggle() }
             case .lyrics: togglePanel(lyrics: true)
-            case .karaoke: if track != nil || isKaraokeOpen { isKaraokeOpen.toggle() }
+            case .karaoke: if hasWordLyrics || isKaraokeOpen { isKaraokeOpen.toggle() }
             case .playingNext: togglePanel(lyrics: false)
             case .home: sidebarSelection = .home
             case .explore: sidebarSelection = .explore
