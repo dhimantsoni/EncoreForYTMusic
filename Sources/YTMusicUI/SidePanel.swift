@@ -20,6 +20,7 @@ struct SidePanel: View {
     static let widthRange: ClosedRange<CGFloat> = 280...560
     @AppStorage("sidePanelWidth") private var width: Double = 330
     @State private var dragStartWidth: Double?
+    @Environment(\.theme) private var theme
 
     var body: some View {
         // Color.clear keeps the panel (frame, background) even when the lyrics view is empty.
@@ -47,10 +48,10 @@ struct SidePanel: View {
         .frame(width: shownWidth)
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
-            // A lighter translucent grey than the page, with a hairline on the left (as Apple Music).
-            Rectangle()
-                .fill(.regularMaterial)
-                .overlay(Color.white.opacity(0.05))
+            // See-through glass like the sidebar (what's behind the window shows, blurred),
+            // made more solid by the theme's Sidebar see-through, with a hairline on the left.
+            BehindWindowGlass()
+                .overlay(Color(nsColor: .windowBackgroundColor).opacity(1 - theme.sidebarGlass))
                 .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
                 .ignoresSafeArea()
         }
@@ -85,4 +86,17 @@ struct SidePanel: View {
             )
             .ignoresSafeArea()
     }
+}
+
+/// The blurred, see-through material macOS uses for sidebars: it shows what's behind the window.
+struct BehindWindowGlass: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
