@@ -48,10 +48,12 @@ struct SidePanel: View {
         .frame(width: shownWidth)
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
-            // See-through glass like the sidebar (what's behind the window shows, blurred),
+            // Frosted glass over the page's own backdrop, a shade lighter than the page,
             // made more solid by the theme's Sidebar see-through, with a hairline on the left.
-            BehindWindowGlass()
-                .overlay(Color(nsColor: .windowBackgroundColor).opacity(1 - theme.sidebarGlass))
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(Color.white.opacity(0.06))
+                .overlay(Color(nsColor: .windowBackgroundColor).opacity((1 - theme.sidebarGlass) * 0.8))
                 .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
                 .ignoresSafeArea()
         }
@@ -88,15 +90,3 @@ struct SidePanel: View {
     }
 }
 
-/// The blurred, see-through material macOS uses for sidebars: it shows what's behind the window.
-struct BehindWindowGlass: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .sidebar
-        view.blendingMode = .behindWindow
-        view.state = .followsWindowActiveState
-        return view
-    }
-
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
-}
