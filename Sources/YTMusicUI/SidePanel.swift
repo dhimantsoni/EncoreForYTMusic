@@ -46,12 +46,9 @@ struct SidePanel: View {
         .padding(.top, 40) // clear of the toolbar row
         .frame(width: shownWidth)
         .frame(maxHeight: .infinity, alignment: .top)
+        // Clear Liquid Glass over the page (its backdrop runs underneath), with no color of its own.
         .background {
-            // The playing song's artwork, blurred and slowly drifting (as Apple Music, and as
-            // Now playing), a little darker so the lyrics stay readable; a hairline on the left.
-            ArtworkBackdrop(track: model.engine.currentTrack)
-                .saturation(1.35)
-                .overlay(Color.black.opacity(0.12))
+            PanelGlass()
                 .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
                 .ignoresSafeArea()
         }
@@ -88,3 +85,14 @@ struct SidePanel: View {
     }
 }
 
+
+/// Liquid Glass on macOS 26+, a thin material before that.
+private struct PanelGlass: View {
+    var body: some View {
+        if #available(macOS 26, *) {
+            Color.clear.glassEffect(.regular, in: Rectangle())
+        } else {
+            Rectangle().fill(.ultraThinMaterial)
+        }
+    }
+}
