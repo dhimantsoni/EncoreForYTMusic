@@ -172,7 +172,7 @@ public struct MainWindow: View {
             if debugPage.hasPrefix("album:") { model.selection = .album(String(debugPage.dropFirst(6))) }
             if debugPage.hasPrefix("artist:") { model.selection = .artist(String(debugPage.dropFirst(7))) }
             let libraryPages: [String: SidebarItem] = ["library:recent": .recentlyAdded, "library:artists": .artists,
-                                                       "library:albums": .albums, "library:songs": .songs]
+                                                       "library:albums": .albums, "library:songs": .songs, "library:downloads": .downloads]
             if let item = libraryPages[debugPage] { model.selection = item }
             if debugPage == "explore" { model.selection = .explore }
             else if let page = AppModel.debugPage { model.selection = .playlist(page) }
@@ -228,6 +228,8 @@ public struct MainWindow: View {
             LibraryPage(model: model, section: .songs, title: "Songs").id("songs")
         case .history:
             HistoryPage(model: model).id("history")
+        case .downloads:
+            DownloadsPage(model: model).id("downloads")
         case .liked:
             PlaylistPage(model: model, title: "Liked music") { try await model.ytmusic.likedSongs(limit: $0) }
                 .id("liked")
@@ -264,7 +266,7 @@ private struct HidesToolbar: ViewModifier {
 
 enum SidebarItem: Hashable {
     case home, explore
-    case recentlyAdded, artists, albums, songs, liked, history
+    case recentlyAdded, artists, albums, songs, liked, history, downloads
     case playlist(PlaylistSummary)
     /// Opened from cards and links, not listed in the sidebar.
     case album(String), artist(String)
@@ -279,6 +281,7 @@ enum SidebarItem: Hashable {
         case .songs: "Songs"
         case .liked: "Liked music"
         case .history: "History"
+        case .downloads: "Downloads"
         case .playlist(let p): p.title
         case .album: "Album"
         case .artist: "Artist"
@@ -295,6 +298,7 @@ enum SidebarItem: Hashable {
         case .songs: "music.note"
         case .liked: "heart"
         case .history: "clock.arrow.circlepath"
+        case .downloads: "arrow.down.circle"
         case .playlist: "music.note.list"
         case .album: "square.stack"
         case .artist: "music.microphone"
@@ -315,6 +319,7 @@ extension SidebarItem {
         case .songs: "songs"
         case .liked: "liked"
         case .history: "history"
+        case .downloads: "downloads"
         case .playlist(let p): "playlist:" + p.playlistId
         case .album, .artist: nil
         }
@@ -322,7 +327,7 @@ extension SidebarItem {
 
     /// The page for a saved key; playlists wait for the sidebar to load (see AppModel).
     init?(storageKey: String) {
-        let pages: [SidebarItem] = [.home, .explore, .recentlyAdded, .artists, .albums, .songs, .liked, .history]
+        let pages: [SidebarItem] = [.home, .explore, .recentlyAdded, .artists, .albums, .songs, .liked, .history, .downloads]
         guard let page = pages.first(where: { $0.storageKey == storageKey }) else { return nil }
         self = page
     }
@@ -332,7 +337,7 @@ extension SidebarItem {
     /// Library pages and playlists are the listener's own; Home, Explore, albums and artists aren't.
     var needsSignIn: Bool {
         switch self {
-        case .home, .explore, .album, .artist: false
+        case .home, .explore, .album, .artist, .downloads: false
         default: true
         }
     }

@@ -19,6 +19,8 @@ public final class AppModel {
     public let lyrics: LyricsStore
     /// Likes and playlist changes.
     public let edits: LibraryEdits
+    /// Songs saved for offline listening (Library → Downloads).
+    public let downloads: DownloadStore
     /// Songs for the New playlist sheet, while it's open.
     /// New playlist… or Edit details…, while its sheet is up.
     public var playlistSheet: PlaylistSheetMode?
@@ -177,6 +179,9 @@ public final class AppModel {
         // The player JavaScript the native resolver solves YouTube's challenges with.
         let playerCache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Encore/Player")
+        let downloads = DownloadStore()
+        self.downloads = downloads
+        let downloadFiles = downloads.files
         let makeResolver: (Bool) -> any StreamResolver = { high in
             let status = store.status
             let tool = Tools.ytdlp?.url // bundled, updated from Settings, or installed
@@ -193,10 +198,15 @@ public final class AppModel {
             }
             // Signed in with Premium, Encore asks YouTube for the stream itself; yt-dlp takes
             // over when it can't (signed out, no Premium, or YouTube changed something).
-            return NativeResolver(ytmusic: ytmusic, fallback: fallback, itags: high ? [141, 140] : [140],
-                                  cacheFolder: playerCache)
+            // Downloaded songs play from their files; the rest stream.
+            return OfflineResolver(files: downloadFiles, fallback:
+                NativeResolver(ytmusic: ytmusic, fallback: fallback, itags: high ? [141, 140] : [140],
+                               cacheFolder: playerCache))
         }
         engine = PlayerEngine(streams: StreamCache(resolver: makeResolver(true)), ytmusic: ytmusic)
+        downloads.attach(streams: engine.streams)
+        // New songs in downloaded playlists and albums, once Encore has settled in.
+        Task { try? await Task.sleep(for: .seconds(8)); await downloads.sync(using: ytmusic) }
         lyrics = LyricsStore(ytmusic: ytmusic)
         edits = LibraryEdits(ytmusic: ytmusic)
         settings = AppSettings(engine: engine, makeResolver: makeResolver)
@@ -321,6 +331,15 @@ public final class AppModel {
             // YTM_PLAY="song:<search>" plays the first song found.
             let found = try? await ytmusic.search(String(query[1]), filter: .songs).items
             tracks = found?.compactMap { if case .song(let track) = $0 { track } else { nil } }.prefix(1).map { $0 }
+        }
+        if let tracks, !tracks.isEmpty, env["YTM_DOWNLOAD"] != nil { // downloads first, then plays
+            downloads.download(tracks)
+            for _ in 0..<240 {
+                if case .done = downloads.state(tracks[0].videoId) { break }
+                if case .failed = downloads.state(tracks[0].videoId) { break }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            print("download:", downloads.state(tracks[0].videoId), downloads.totalBytes, "bytes"); fflush(stdout)
         }
         if let tracks, !tracks.isEmpty {
             play(tracks, startAt: 0, from: env["YTM_PLAY"] == "liked" ? "Liked music" : "Search")

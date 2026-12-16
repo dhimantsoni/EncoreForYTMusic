@@ -121,6 +121,14 @@ struct AlbumPage: View {
             Button(saved ? "Remove from library" : "Add to library") { toggleLibrary(album) }
         }
         AddToPlaylistMenu(title: "Add all to playlist", tracks: shown, model: model)
+        if model.downloads.isCollectionDownloaded(browseId) {
+            Button("Remove download") { model.downloads.removeCollection(browseId) }
+        } else {
+            Button("Download album") {
+                model.downloads.downloadCollection(id: browseId, kind: .album, title: album.title,
+                                                   thumbnails: album.thumbnails, tracks: shown)
+            }
+        }
         Divider()
         Button(model.sidebar.isInSidebar(browseId) ? "Remove from sidebar" : "Add to sidebar") {
             model.sidebar.toggleAlbum(.init(browseId: browseId, title: album.title, thumbnails: album.thumbnails))

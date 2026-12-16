@@ -97,6 +97,12 @@ struct SongMenuItems: View {
         }
         AddToPlaylistMenu(title: many ? "Add \(tracks.count) songs to playlist" : "Add to playlist",
                           tracks: tracks, model: model)
+        // Download, or Remove download once every one of them is saved.
+        if tracks.allSatisfy({ model.downloads.isDownloaded($0.videoId) }) {
+            Button(many ? "Remove \(tracks.count) downloads" : "Remove download") { model.downloads.remove(tracks) }
+        } else {
+            Button(many ? "Download \(tracks.count) songs" : "Download") { model.downloads.download(tracks) }
+        }
         if let removal {
             Button(removal.label(tracks.count)) { removal.action(tracks) }
         }

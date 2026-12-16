@@ -411,6 +411,7 @@ private struct StorageSettings: View {
                     .disabled(artworkBytes == 0)
                 }
             }
+            DownloadSettings(downloads: model.downloads)
             Section {
                 HStack {
                     SettingLabel("yt-dlp", toolDetail)
