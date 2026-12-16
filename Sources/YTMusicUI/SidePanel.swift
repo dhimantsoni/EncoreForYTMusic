@@ -20,7 +20,6 @@ struct SidePanel: View {
     static let widthRange: ClosedRange<CGFloat> = 280...560
     @AppStorage("sidePanelWidth") private var width: Double = 330
     @State private var dragStartWidth: Double?
-    @Environment(\.theme) private var theme
 
     var body: some View {
         // Color.clear keeps the panel (frame, background) even when the lyrics view is empty.
@@ -47,11 +46,9 @@ struct SidePanel: View {
         .padding(.top, 40) // clear of the toolbar row
         .frame(width: shownWidth)
         .frame(maxHeight: .infinity, alignment: .top)
+        // Clear Liquid Glass over the page (its backdrop runs underneath), with no color of its own.
         .background {
-            // See-through glass like the sidebar (what's behind the window shows, blurred),
-            // made more solid by the theme's Sidebar see-through, with a hairline on the left.
-            BehindWindowGlass()
-                .overlay(Color(nsColor: .windowBackgroundColor).opacity(1 - theme.sidebarGlass))
+            PanelGlass()
                 .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
                 .ignoresSafeArea()
         }
@@ -88,15 +85,14 @@ struct SidePanel: View {
     }
 }
 
-/// The blurred, see-through material macOS uses for sidebars: it shows what's behind the window.
-struct BehindWindowGlass: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .sidebar
-        view.blendingMode = .behindWindow
-        view.state = .followsWindowActiveState
-        return view
-    }
 
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+/// Liquid Glass on macOS 26+, a thin material before that.
+private struct PanelGlass: View {
+    var body: some View {
+        if #available(macOS 26, *) {
+            Color.clear.glassEffect(.regular, in: Rectangle())
+        } else {
+            Rectangle().fill(.ultraThinMaterial)
+        }
+    }
 }
