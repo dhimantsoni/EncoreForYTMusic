@@ -20,7 +20,6 @@ struct SidePanel: View {
     static let widthRange: ClosedRange<CGFloat> = 280...560
     @AppStorage("sidePanelWidth") private var width: Double = 330
     @State private var dragStartWidth: Double?
-    @Environment(\.theme) private var theme
 
     var body: some View {
         // Color.clear keeps the panel (frame, background) even when the lyrics view is empty.
@@ -48,12 +47,11 @@ struct SidePanel: View {
         .frame(width: shownWidth)
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
-            // Frosted glass over the page's own backdrop, a shade lighter than the page,
-            // made more solid by the theme's Sidebar see-through, with a hairline on the left.
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color.white.opacity(0.06))
-                .overlay(Color(nsColor: .windowBackgroundColor).opacity((1 - theme.sidebarGlass) * 0.8))
+            // The playing song's artwork, blurred and slowly drifting (as Apple Music, and as
+            // Now playing), a little darker so the lyrics stay readable; a hairline on the left.
+            ArtworkBackdrop(track: model.engine.currentTrack)
+                .saturation(1.35)
+                .overlay(Color.black.opacity(0.12))
                 .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(0.08)).frame(width: 1) }
                 .ignoresSafeArea()
         }
