@@ -16,6 +16,15 @@ enum Route: Hashable {
     case playlist(String)
     case artist(String)
     case library(LibrarySection)
+    case downloads
+    /// A downloaded playlist or album, from the files on this iPhone.
+    case downloaded(String)
+}
+
+/// Songs to put in a playlist, for the sheet that asks which.
+struct SongsToAdd: Identifiable {
+    let id = UUID()
+    let tracks: [Track]
 }
 
 enum AppTab: Hashable { case home, explore, library, search }
@@ -33,6 +42,10 @@ final class AppModel {
     let ytmusic: YTMusic
     let engine: PlayerEngine
     let lyrics: LyricsStore
+    let edits: LibraryEdits
+    let downloads = DownloadStore()
+
+    nonisolated static let supportFolder = URL.applicationSupportDirectory.appending(path: "Encore")
 
     /// Nil until the saved sign-in has been looked up.
     private(set) var isSignedIn: Bool?
@@ -44,11 +57,15 @@ final class AppModel {
     var paths: [AppTab: [Route]] = [:]
     var isNowPlayingOpen = false
     var isSigningIn = false
+    /// Songs waiting for a playlist to be picked.
+    var adding: SongsToAdd?
+    /// Changes when your playlists, albums or artists do, so Library loads again.
+    private(set) var libraryRevision = 0
     /// A short message shown over the page for a moment.
-    var notice: String?
-
-    /// Likes changed here, over what the pages were loaded with.
-    private var ratings: [String: LikeStatus] = [:]
+    var notice: String? {
+        get { edits.notice?.text }
+        set { edits.notice = newValue.map { .init(text: $0) } }
+    }
 
     private let signIn = SignIn()
     private let resolver: NativeResolver
@@ -63,8 +80,11 @@ final class AppModel {
         resolver = NativeResolver(ytmusic: ytmusic, fallback: NoFallback(), cacheFolder: cache)
         engine = PlayerEngine(streams: StreamCache(resolver: resolver), ytmusic: ytmusic)
         lyrics = LyricsStore(ytmusic: ytmusic)
+        edits = LibraryEdits(ytmusic: ytmusic)
+        downloads.attach(streams: engine.streams)
         engine.prefersSongs = true
         engine.onTrackChange = { [weak self] in self?.songStarted($0) }
+        edits.onPlaylistsChanged = { [weak self] isCurrent in self?.reloadLibrary(until: isCurrent) }
         settings.onChange = { [weak self] in self?.applySettings() }
         applySettings()
         setUpAudio()
@@ -77,6 +97,8 @@ final class AppModel {
         await refreshSignIn()
         // Ready before the first tap: the first time on a phone this takes a moment.
         try? await resolver.loadPlayer()
+        // New songs in downloaded playlists and albums.
+        if isSignedIn == true { await downloads.sync(using: ytmusic) }
     }
 
     func refreshSignIn() async {
@@ -92,7 +114,7 @@ final class AppModel {
         await signIn.signOut()
         isSignedIn = false
         account = nil
-        ratings = [:]
+        edits.reset()
         paths = [:]
         session += 1
     }
@@ -100,7 +122,8 @@ final class AppModel {
     // MARK: Playing
 
     func play(_ tracks: [Track], from index: Int = 0, source: String) {
-        guard canPlay else { return }
+        // Downloaded songs need neither a connection nor a sign-in.
+        guard tracks.indices.contains(index), downloads.isDownloaded(tracks[index].videoId) || canPlay else { return }
         engine.play(tracks, startAt: index, source: source)
     }
 
@@ -127,6 +150,45 @@ final class AppModel {
         }
     }
 
+    // MARK: Downloads and library
+
+    func download(_ tracks: [Track]) {
+        guard canPlay else { return }
+        downloads.download(tracks)
+        notice = tracks.count == 1 ? "Downloading \(tracks[0].title)" : "Downloading \(tracks.count) songs"
+    }
+
+    /// Downloads a whole playlist or album. Long playlists load a page at a time, so the
+    /// full list is fetched first.
+    func download(_ kind: DownloadStore.Collection.Kind, id: String, title: String, thumbnails: [Thumbnail], tracks: [Track]) {
+        guard canPlay else { return }
+        notice = "Downloading \(title)"
+        Task {
+            let all: [Track]? = switch kind {
+            case .album: nil
+            case .playlist: try? await ytmusic.playlist(id, limit: 5000).tracks
+            case .liked: try? await ytmusic.likedSongs(limit: 5000).tracks
+            }
+            downloads.downloadCollection(id: id, kind: kind, title: title, thumbnails: thumbnails, tracks: all ?? tracks)
+        }
+    }
+
+    func addToPlaylist(_ tracks: [Track]) {
+        guard isSignedIn == true else { isSigningIn = true; return }
+        adding = SongsToAdd(tracks: tracks)
+    }
+
+    /// YouTube lists a changed playlist a few seconds late, so this waits until it does.
+    private func reloadLibrary(until isCurrent: @escaping ([PlaylistSummary]) -> Bool) {
+        Task {
+            for _ in 0..<5 {
+                try? await Task.sleep(for: .seconds(1.5))
+                if let lists = try? await ytmusic.libraryPlaylists(), isCurrent(lists) { break }
+            }
+            libraryRevision += 1
+        }
+    }
+
     func playNext(_ track: Track) { queue(track, "Playing next") { engine.playNext([track]) } }
     func addToQueue(_ track: Track) { queue(track, "Added to the queue") { engine.addToQueue([track]) } }
 
@@ -134,6 +196,9 @@ final class AppModel {
         guard canPlay else { return }
         if engine.currentTrack == nil { engine.play([track], source: track.title) } else { add(); notice = message }
     }
+
+    /// Whether a sign-in is there to like, save and edit with.
+    var canEdit: Bool { isSignedIn == true }
 
     /// Only YouTube's Premium streams work on an iPhone, so playing needs a sign-in.
     private var canPlay: Bool {
@@ -155,30 +220,13 @@ final class AppModel {
         Binding { self.paths[tab] ?? [] } set: { self.paths[tab] = $0 }
     }
 
-    // MARK: Likes
-
-    func isLiked(_ track: Track) -> Bool { (ratings[track.videoId] ?? track.likeStatus) == .like }
-
-    func toggleLike(_ track: Track) {
-        let before = ratings[track.videoId]
-        let new: LikeStatus = isLiked(track) ? .indifferent : .like
-        ratings[track.videoId] = new
-        Task {
-            do { try await ytmusic.rate(track.videoId, new) } catch {
-                ratings[track.videoId] = before
-                notice = new == .like ? "Couldn't like \(track.title)" : "Couldn't unlike \(track.title)"
-            }
-        }
-    }
+    // MARK: History
 
     private func songStarted(_ track: Track?) {
         historyTask?.cancel()
         guard let track, isSignedIn == true else { return }
         historyTask = Task {
-            if track.likeStatus == nil, ratings[track.videoId] == nil,
-               let status = try? await ytmusic.likeStatus(of: track.videoId), !Task.isCancelled {
-                ratings[track.videoId] = status
-            }
+            await edits.lookUpLike(track)
             // Counts as played after 10 seconds of listening, as in the Mac app.
             while !Task.isCancelled, engine.currentTime < 10 { try? await Task.sleep(for: .seconds(1)) }
             guard !Task.isCancelled, engine.currentTrack?.videoId == track.videoId, settings.addsPlaysToHistory else { return }
@@ -191,16 +239,20 @@ final class AppModel {
     private func applySettings() {
         engine.autoplay = settings.autoplay
         engine.crossfade = Crossfade(isOn: settings.crossfade > 0, seconds: max(settings.crossfade, 1))
+        lyrics.setWordByWord(settings.wordByWord)
+        downloads.settingsChanged()
         var resolver = resolver
         resolver.itags = settings.isHighQuality ? [141, 140] : [140]
         #if DEBUG
         if let test = TestStreams.fromEnvironment {
             engine.volume = 0
-            Task { [streams = engine.streams] in await streams.setResolver(test) }
+            Task { [streams = engine.streams, files = downloads.files] in await streams.setResolver(OfflineResolver(files: files, fallback: test)) }
             return
         }
         #endif
-        Task { [streams = engine.streams, resolver] in await streams.setResolver(resolver) }
+        Task { [streams = engine.streams, files = downloads.files, resolver] in
+            await streams.setResolver(OfflineResolver(files: files, fallback: resolver))
+        }
     }
 
     /// Plays with the phone locked or on silent, and pauses for calls and unplugged headphones.

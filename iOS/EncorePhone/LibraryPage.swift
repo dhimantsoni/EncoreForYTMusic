@@ -21,6 +21,7 @@ struct LibraryHome: View {
                     Text("Sign in to see your playlists, albums and songs.")
                 } actions: {
                     Button("Sign in") { model.isSigningIn = true }.buttonStyle(.borderedProminent)
+                    if model.downloads.hasDownloads { Button("Go to downloads") { model.open(.downloads) } }
                 }
             } else {
                 List {
@@ -30,6 +31,7 @@ struct LibraryHome: View {
                         link(.library(.albums), "Albums", "square.stack")
                         link(.library(.songs), "Songs", "music.note")
                         link(.playlist("LM"), "Liked music", "heart")
+                        link(.downloads, "Downloads", "arrow.down.circle")
                     }
                     if model.isSignedIn == true { recent }
                 }
@@ -37,6 +39,7 @@ struct LibraryHome: View {
             }
         }
         .navigationTitle("Library")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar { TabToolbar(model: model) }
     }
 
@@ -48,7 +51,7 @@ struct LibraryHome: View {
 
     private var recent: some View {
         Section {
-            Loadable(id: model.session) { try await model.ytmusic.library(.recent).items.filter(\.isShown) } content: { CardGrid(items: $0) }
+            Loadable(id: [model.session, model.libraryRevision]) { try await model.ytmusic.library(.recent).items.filter(\.isShown) } content: { CardGrid(items: $0) }
                 .listRowSeparator(.hidden)
         } header: {
             Text("Recent activity").font(.title2.bold()).foregroundStyle(.primary)
@@ -69,10 +72,17 @@ struct CardGrid: View {
 struct LibrarySectionPage: View {
     @Environment(AppModel.self) private var model
     let section: LibrarySection
+    @State private var isCreating = false
 
     var body: some View {
-        Loadable(id: model.session) { try await model.ytmusic.library(section) } content: { SectionList(section: section, page: $0) }
+        Loadable(id: [model.session, model.libraryRevision]) { try await model.ytmusic.library(section) } content: { SectionList(section: section, page: $0) }
             .navigationTitle(section.rawValue.capitalized)
+            .toolbar {
+                if section == .playlists {
+                    ToolbarItem(placement: .topBarTrailing) { Button("New playlist", systemImage: "plus") { isCreating = true } }
+                }
+            }
+            .sheet(isPresented: $isCreating) { PlaylistForm(mode: .new([])) }
     }
 }
 

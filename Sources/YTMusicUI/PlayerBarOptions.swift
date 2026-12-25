@@ -56,8 +56,3 @@ public enum LyricsAlignment: String, CaseIterable, Sendable {
 public enum LyricsHighlight: String, CaseIterable, Sendable {
     case white, accent, artwork
 }
-
-/// A second, smaller line under each lyric line, made on this Mac.
-public enum LyricsExtra: String, CaseIterable, Sendable {
-    case none, romanization, translation
-}

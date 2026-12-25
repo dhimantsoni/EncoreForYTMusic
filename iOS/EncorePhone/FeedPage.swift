@@ -22,9 +22,10 @@ struct FeedPage: View {
         Loadable(id: Key(session: model.session, chip: chip?.params)) {
             isHome ? try await model.ytmusic.home(params: chip?.params) : try await model.ytmusic.explore()
         } content: { feed in
-            FeedList(feed: feed, chip: $chip).id(Key(session: model.session, chip: chip?.params))
+            FeedList(feed: feed, chip: $chip)
         }
         .navigationTitle(title)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar { TabToolbar(model: model) }
     }
 }

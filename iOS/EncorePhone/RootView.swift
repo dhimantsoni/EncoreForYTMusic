@@ -7,7 +7,6 @@
 
 import PlayerKit
 import SwiftUI
-import UIKit
 import YTMusicKit
 
 struct RootView: View {
@@ -28,6 +27,7 @@ struct RootView: View {
             NowPlayingView().navigationTransition(.zoom(sourceID: "player", in: player))
         }
         .sheet(isPresented: $model.isSigningIn) { SignInSheet() }
+        .modifier(AddToPlaylist(isActive: !model.isNowPlayingOpen))
         .overlay(alignment: .top) { NoticeView() }
         .task { await model.start() }
         .onChange(of: model.engine.state) { _, state in
@@ -43,6 +43,8 @@ struct RootView: View {
                 case .playlist(let id): PlaylistPage(id: id)
                 case .artist(let id): ArtistPage(id: id)
                 case .library(let section): LibrarySectionPage(section: section)
+                case .downloads: DownloadsPage()
+                case .downloaded(let id): DownloadedPage(id: id)
                 }
             }
         }
@@ -130,15 +132,11 @@ private struct NoticeView: View {
     }
 }
 
-/// Settings and the account at the top of each tab. One on each side, so the title between
-/// them looks centered as well as being centered.
+/// The account button at the top of each tab, across from the title.
 struct TabToolbar: ToolbarContent {
     let model: AppModel
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button("Settings", systemImage: "gearshape") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
-        }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 if model.isSignedIn == true {
