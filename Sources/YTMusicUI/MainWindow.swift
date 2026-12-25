@@ -74,10 +74,6 @@ public struct MainWindow: View {
                         .safeAreaInset(edge: .bottom, spacing: 0) {
                             if model.settings.playerBarPosition == .bottom { playerBar }
                         }
-                        // Blurred artwork or moving colors (Settings → Appearance), behind the page.
-                        .backgroundPreferenceValue(PageArtworkKey.self) { art in
-                            PageBackdrop(page: art, track: model.engine.currentTrack)
-                        }
                         if model.settings.playerBarPosition == .floating {
                             playerBar
                                 .padding(.horizontal, 24)
@@ -91,6 +87,11 @@ public struct MainWindow: View {
                     if (model.isLyricsOpen || model.isQueueOpen) && !model.isNowPlayingOpen {
                         SidePanel(model: model, maxWidth: geo.size.width - Self.minPageWidth)
                     }
+                }
+                // Blurred artwork or moving colors (Settings → Appearance), behind the page and
+                // the side panel, so the panel's glass takes on the page's colors.
+                .backgroundPreferenceValue(PageArtworkKey.self) { art in
+                    PageBackdrop(page: art, track: model.engine.currentTrack)
                 }
                 .animation(.spring(response: 0.4, dampingFraction: 0.9), value: model.isLyricsOpen || model.isQueueOpen)
             }
