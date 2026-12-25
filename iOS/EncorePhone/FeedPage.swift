@@ -25,7 +25,7 @@ struct FeedPage: View {
             FeedList(feed: feed, chip: $chip).id(Key(session: model.session, chip: chip?.params))
         }
         .navigationTitle(title)
-        .toolbar { AccountButton(model: model) }
+        .toolbar { TabToolbar(model: model) }
     }
 }
 

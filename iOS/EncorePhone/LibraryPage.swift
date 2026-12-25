@@ -37,7 +37,7 @@ struct LibraryHome: View {
             }
         }
         .navigationTitle("Library")
-        .toolbar { AccountButton(model: model) }
+        .toolbar { TabToolbar(model: model) }
     }
 
     private func link(_ route: Route, _ title: String, _ symbol: String) -> some View {

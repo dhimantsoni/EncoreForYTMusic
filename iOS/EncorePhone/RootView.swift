@@ -130,27 +130,27 @@ private struct NoticeView: View {
     }
 }
 
-/// The account button at the top of each tab.
-struct AccountButton: ToolbarContent {
+/// Settings and the account at the top of each tab. One on each side, so the title between
+/// them looks centered as well as being centered.
+struct TabToolbar: ToolbarContent {
     let model: AppModel
 
     var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button("Settings", systemImage: "gearshape") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 if model.isSignedIn == true {
-                    if let name = model.account?.name { Section(name) { settings } } else { settings }
-                    Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task { await model.signOut() } }
+                    Section(model.account?.name ?? "Signed in") {
+                        Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task { await model.signOut() } }
+                    }
                 } else {
                     Button("Sign in", systemImage: "person.crop.circle.badge.plus") { model.isSigningIn = true }
-                    settings
                 }
             } label: {
                 Label("Account", systemImage: "person.crop.circle")
             }
         }
-    }
-
-    private var settings: some View {
-        Button("Settings", systemImage: "gear") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
     }
 }
