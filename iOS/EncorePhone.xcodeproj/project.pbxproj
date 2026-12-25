@@ -340,16 +340,16 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/dhimantsoni/YTMusicKit.git";
 			requirement = {
-				branch = "feature/ios";
-				kind = branch;
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.14.0;
 			};
 		};
 		1BF3786530C0B6270018C812 /* XCRemoteSwiftPackageReference "PlayerKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/dhimantsoni/PlayerKit.git";
 			requirement = {
-				branch = "feature/ios";
-				kind = branch;
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.10.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
