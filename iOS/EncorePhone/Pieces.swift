@@ -42,11 +42,14 @@ struct Loadable<Value, Content: View>: View {
     @State private var value: Value?
     @State private var error: Error?
     @State private var attempt = 0
+    /// Counts loads, so the page starts over with what each one brought.
+    @State private var generation = 0
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Group {
             if let value {
-                content(value)
+                content(value).id(generation)
             } else if error != nil {
                 ContentUnavailableView {
                     Label("Couldn't load this page", systemImage: "wifi.exclamationmark")
@@ -54,6 +57,7 @@ struct Loadable<Value, Content: View>: View {
                     Text("Check your connection and try again.")
                 } actions: {
                     Button("Try again") { attempt += 1 }.buttonStyle(.bordered)
+                    if model.downloads.hasDownloads { Button("Go to downloads") { model.open(.downloads) } }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -72,6 +76,7 @@ struct Loadable<Value, Content: View>: View {
     private func fetch() async {
         do {
             value = try await load()
+            generation += 1
             loadedID = id
         } catch {
             // Leaving the page cancels the load: not a failure to show.
@@ -84,13 +89,21 @@ struct Loadable<Value, Content: View>: View {
 struct SongMenu: View {
     @Environment(AppModel.self) private var model
     let track: Track
+    /// Takes the song out of the playlist it's shown in, when that's yours.
+    var onRemove: (() -> Void)?
 
     var body: some View {
-        if model.isSignedIn == true {
-            Button(model.isLiked(track) ? "Unlike" : "Like", systemImage: model.isLiked(track) ? "heart.slash" : "heart") {
-                model.toggleLike(track)
-            }
+        if model.canEdit {
+            let isLiked = model.edits.isLiked(track)
+            Button(isLiked ? "Unlike" : "Like", systemImage: isLiked ? "heart.slash" : "heart") { model.edits.toggleLike(track) }
+            Button("Add to playlist…", systemImage: "text.badge.plus") { model.addToPlaylist([track]) }
         }
+        switch model.downloads.state(track.videoId) {
+        case .done: Button("Remove download", systemImage: "arrow.down.circle.fill") { model.downloads.remove([track]) }
+        case .queued, .downloading: Button("Downloading…", systemImage: "arrow.down.circle.dotted") {}.disabled(true)
+        case .none, .failed: Button("Download", systemImage: "arrow.down.circle") { model.download([track]) }
+        }
+        Divider()
         Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(track) }
         Button("Add to queue", systemImage: "text.append") { model.addToQueue(track) }
         Button("Start radio", systemImage: "dot.radiowaves.left.and.right") { model.playRadio(track) }
@@ -100,6 +113,10 @@ struct SongMenu: View {
             Button("Go to artist", systemImage: "music.microphone") { model.open(.artist(id)) }
         }
         ShareLink(item: URL(string: "https://music.youtube.com/watch?v=\(track.videoId)")!)
+        if let onRemove {
+            Divider()
+            Button("Remove from this playlist", systemImage: "minus.circle", role: .destructive, action: onRemove)
+        }
     }
 }
 
@@ -108,6 +125,7 @@ struct SongRow: View {
     @Environment(AppModel.self) private var model
     let track: Track
     var number: Int?
+    var onRemove: (() -> Void)?
     let action: () -> Void
 
     private var isCurrent: Bool { model.engine.currentTrack?.videoId == track.videoId }
@@ -131,6 +149,7 @@ struct SongRow: View {
                             if track.isExplicit {
                                 Image(systemName: "e.square.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Explicit")
                             }
+                            DownloadMark(state: model.downloads.state(track.videoId))
                         }
                         if number == nil {
                             Text(track.artistLine).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
@@ -143,13 +162,13 @@ struct SongRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isCurrent ? .isSelected : [])
-            Menu { SongMenu(track: track) } label: {
+            Menu { SongMenu(track: track, onRemove: onRemove) } label: {
                 Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect)
             }
             .tint(.primary)
             .accessibilityLabel("More for \(track.title)")
         }
-        .contextMenu { SongMenu(track: track) }
+        .contextMenu { SongMenu(track: track, onRemove: onRemove) }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 8))
     }
 

@@ -65,9 +65,38 @@ struct AlbumPage: View {
                 }
             }
             .listStyle(.plain)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: URL(string: "https://music.youtube.com/browse/\(id)")!) } }
+            .toolbar {
+                if let list = album.playlistId { SaveButton(id: list, title: album.title, page: album.inLibrary) }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("More", systemImage: "ellipsis") {
+                        DownloadButton(kind: .album, id: id, title: album.title, thumbnails: album.thumbnails, tracks: album.tracks)
+                        if model.canEdit {
+                            Button("Add to playlist…", systemImage: "text.badge.plus") { model.addToPlaylist(album.tracks) }
+                        }
+                        ShareLink(item: URL(string: "https://music.youtube.com/browse/\(id)")!)
+                    }
+                }
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Saves an album or someone's playlist to your library, or takes it out.
+private struct SaveButton: ToolbarContent {
+    @Environment(AppModel.self) private var model
+    let id: String
+    let title: String
+    /// What the page said when it loaded.
+    let page: Bool?
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            let isSaved = model.edits.isSaved(id, page: page)
+            Button(isSaved ? "Remove from library" : "Add to library", systemImage: isSaved ? "checkmark" : "plus") {
+                if model.canEdit { model.edits.setSaved(id, !isSaved, title: title) } else { model.isSigningIn = true }
+            }
+        }
     }
 }
 
@@ -75,28 +104,45 @@ struct PlaylistPage: View {
     @Environment(AppModel.self) private var model
     let id: String
 
+    private struct Key: Hashable { var session: Int, revision: Int }
+
     var body: some View {
-        Loadable(id: model.session) { try await model.ytmusic.playlist(id, limit: 100) } content: { PlaylistList(playlist: $0) }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if id != "LM" {
-                    ToolbarItem(placement: .topBarTrailing) { ShareLink(item: URL(string: "https://music.youtube.com/playlist?list=\(id)")!) }
-                }
-            }
+        Loadable(id: Key(session: model.session, revision: model.edits.revisions[id] ?? 0)) {
+            id == "LM" ? try await model.ytmusic.likedSongs(limit: 100) : try await model.ytmusic.playlist(id, limit: 100)
+        } content: {
+            PlaylistList(id: id, playlist: $0)
+        }
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
 private struct PlaylistList: View {
-    @Environment(AppModel.self) private var model
-    let playlist: Playlist
-    @State private var tracks: [Track]
-    @State private var continuation: String?
+    /// One entry: the same song can be in a playlist twice.
+    private struct Row: Identifiable {
+        let id = UUID()
+        let track: Track
+    }
 
-    init(playlist: Playlist) {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let id: String
+    let playlist: Playlist
+    @State private var rows: [Row]
+    @State private var continuation: String?
+    @State private var isEditing = false
+    @State private var isDeleting = false
+
+    init(id: String, playlist: Playlist) {
+        self.id = id
         self.playlist = playlist
-        _tracks = State(initialValue: playlist.tracks)
+        _rows = State(initialValue: playlist.tracks.map { Row(track: $0) })
         _continuation = State(initialValue: playlist.continuation)
     }
+
+    private var isLiked: Bool { id == "LM" }
+    private var tracks: [Track] { shown.map(\.track) }
+    /// Liked music drops songs as you unlike them.
+    private var shown: [Row] { isLiked ? rows.filter { !model.edits.wasUnliked($0.track) } : rows }
 
     var body: some View {
         List {
@@ -105,18 +151,84 @@ private struct PlaylistList: View {
             } shuffle: {
                 model.shuffle(tracks, source: playlist.title)
             }
-            ForEach(Array(tracks.enumerated()), id: \.offset) { i, track in
-                SongRow(track: track) { model.play(tracks, from: i, source: playlist.title) }
-            }
+            songs
         }
         .listStyle(.plain)
+        .toolbar {
+            if !isLiked, !playlist.isEditable { SaveButton(id: id, title: playlist.title, page: playlist.inLibrary) }
+            ToolbarItem(placement: .topBarTrailing) { menu }
+        }
+        .sheet(isPresented: $isEditing) { PlaylistForm(mode: .edit(playlist)) }
+        .confirmationDialog("Delete \(playlist.title)?", isPresented: $isDeleting, titleVisibility: .visible) {
+            Button("Delete playlist", role: .destructive) {
+                Task { if (try? await model.edits.deletePlaylist(id, title: playlist.title)) != nil { dismiss() } }
+            }
+        } message: {
+            Text("It's deleted from YouTube Music on all your devices. This can't be undone.")
+        }
         // The rest of a long playlist, so Play and Shuffle cover all of it.
         .task {
             while let token = continuation, !Task.isCancelled {
                 guard let page = try? await model.ytmusic.playlistMore(continuation: token) else { return }
-                tracks += page.items
+                rows += page.items.map { Row(track: $0) }
                 continuation = page.continuation
             }
+        }
+    }
+
+    private var songs: some View {
+        let onDelete: ((IndexSet) -> Void)? = playlist.isEditable ? { remove(at: $0) } : nil
+        let onMove: ((IndexSet, Int) -> Void)? = playlist.isEditable && continuation == nil ? { move(from: $0, to: $1) } : nil
+        return ForEach(shown) { row in
+            SongRow(track: row.track, onRemove: removal(of: row)) { play(row) }
+        }
+        .onDelete(perform: onDelete)
+        .onMove(perform: onMove)
+    }
+
+    private func play(_ row: Row) {
+        let rows = shown
+        model.play(rows.map(\.track), from: rows.firstIndex { $0.id == row.id } ?? 0, source: playlist.title)
+    }
+
+    private func removal(of row: Row) -> (() -> Void)? {
+        playlist.isEditable ? { remove([row]) } : nil
+    }
+
+    private func remove(at offsets: IndexSet) { remove(offsets.map { rows[$0] }) }
+
+    private var menu: some View {
+        Menu("More", systemImage: "ellipsis") {
+            DownloadButton(kind: isLiked ? .liked : .playlist, id: id, title: playlist.title, thumbnails: playlist.thumbnails, tracks: tracks)
+            if model.canEdit, !tracks.isEmpty {
+                Button("Add to another playlist…", systemImage: "text.badge.plus") { model.addToPlaylist(tracks) }
+            }
+            if !isLiked { ShareLink(item: URL(string: "https://music.youtube.com/playlist?list=\(id)")!) }
+            if playlist.isEditable {
+                Divider()
+                Button("Edit details…", systemImage: "pencil") { isEditing = true }
+                Button("Delete playlist…", systemImage: "trash", role: .destructive) { isDeleting = true }
+            }
+        }
+    }
+
+    /// Changes show at once and go back if YouTube refuses.
+    private func remove(_ gone: [Row]) {
+        let before = rows, ids = Set(gone.map(\.id))
+        withAnimation { rows.removeAll { ids.contains($0.id) } }
+        Task {
+            do { try await model.edits.remove(gone.map(\.track), from: id) } catch { withAnimation { rows = before } }
+        }
+    }
+
+    private func move(from: IndexSet, to: Int) {
+        guard let first = from.first, let entry = rows[first].track.setVideoId else { return }
+        let before = rows, moved = rows[first].id
+        rows.move(fromOffsets: from, toOffset: to)
+        guard let now = rows.firstIndex(where: { $0.id == moved }), now != first else { return }
+        let next = rows.indices.contains(now + 1) ? rows[now + 1].track.setVideoId : nil
+        Task {
+            do { try await model.edits.move(entry, before: next, in: id) } catch { withAnimation { rows = before } }
         }
     }
 }
@@ -150,9 +262,13 @@ struct ArtistPage: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(artist.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    if let audience = artist.audience { Text(audience).font(.subheadline).foregroundStyle(.secondary) }
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(artist.name).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                        if let audience = artist.audience { Text(audience).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                    Spacer()
+                    if let channel = artist.channelId { subscribeButton(channel, artist) }
                 }
                 let songs = artist.topSongs.map(\.track)
                 PlayButtons {
@@ -163,6 +279,16 @@ struct ArtistPage: View {
             }
             .padding(.horizontal)
         }
+    }
+
+    private func subscribeButton(_ channel: String, _ artist: Artist) -> some View {
+        let isOn = model.edits.isSubscribed(channel, page: artist.isSubscribed)
+        return Button(isOn ? "Subscribed" : "Subscribe") {
+            if model.canEdit { model.edits.setSubscribed(channel, !isOn, name: artist.name) } else { model.isSigningIn = true }
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(isOn ? .secondary : .accentColor)
     }
 
     private func topSongs(_ artist: Artist) -> some View {

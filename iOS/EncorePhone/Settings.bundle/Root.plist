@@ -89,6 +89,114 @@
 			<string>PSToggleSwitchSpecifier</string>
 		</dict>
 		<dict>
+			<key>FooterText</key>
+			<string>Word-by-word lyrics come from Better Lyrics, which is sent the names and length of songs whose lyrics you open. Songs it doesn't have use YouTube Music's lyrics.</string>
+			<key>Title</key>
+			<string>Lyrics</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<false/>
+			<key>Key</key>
+			<string>wordByWordLyrics</string>
+			<key>Title</key>
+			<string>Word-by-word lyrics</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<string>none</string>
+			<key>Key</key>
+			<string>lyricsExtra</string>
+			<key>Title</key>
+			<string>Under each line</string>
+			<key>Titles</key>
+			<array>
+				<string>Nothing</string>
+				<string>Romanized</string>
+				<string>Translated</string>
+			</array>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Values</key>
+			<array>
+				<string>none</string>
+				<string>romanization</string>
+				<string>translation</string>
+			</array>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<string>medium</string>
+			<key>Key</key>
+			<string>lyricsSize</string>
+			<key>Title</key>
+			<string>Text size</string>
+			<key>Titles</key>
+			<array>
+				<string>Small</string>
+				<string>Medium</string>
+				<string>Large</string>
+			</array>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Values</key>
+			<array>
+				<string>small</string>
+				<string>medium</string>
+				<string>large</string>
+			</array>
+		</dict>
+		<dict>
+			<key>Title</key>
+			<string>Downloads</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<true/>
+			<key>Key</key>
+			<string>downloadsWiFiOnly</string>
+			<key>Title</key>
+			<string>Download on Wi-Fi only</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<integer>0</integer>
+			<key>Key</key>
+			<string>downloadsLimitGB</string>
+			<key>Title</key>
+			<string>Storage limit</string>
+			<key>Titles</key>
+			<array>
+				<string>No limit</string>
+				<string>1 GB</string>
+				<string>2 GB</string>
+				<string>5 GB</string>
+				<string>10 GB</string>
+				<string>20 GB</string>
+				<string>50 GB</string>
+			</array>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Values</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>5</integer>
+				<integer>10</integer>
+				<integer>20</integer>
+				<integer>50</integer>
+			</array>
+		</dict>
+		<dict>
 			<key>Title</key>
 			<string>Display</string>
 			<key>Type</key>
@@ -114,28 +222,6 @@
 				<string>system</string>
 				<string>light</string>
 				<string>dark</string>
-			</array>
-		</dict>
-		<dict>
-			<key>DefaultValue</key>
-			<string>medium</string>
-			<key>Key</key>
-			<string>lyricsSize</string>
-			<key>Title</key>
-			<string>Lyrics text size</string>
-			<key>Titles</key>
-			<array>
-				<string>Small</string>
-				<string>Medium</string>
-				<string>Large</string>
-			</array>
-			<key>Type</key>
-			<string>PSMultiValueSpecifier</string>
-			<key>Values</key>
-			<array>
-				<string>small</string>
-				<string>medium</string>
-				<string>large</string>
 			</array>
 		</dict>
 	</array>

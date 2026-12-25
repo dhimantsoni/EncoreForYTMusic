@@ -21,99 +21,141 @@ struct NowPlayingView: View {
 
     var body: some View {
         let engine = model.engine
-        VStack(spacing: 0) {
-            Button { model.isNowPlayingOpen = false } label: {
-                Capsule().fill(.white.opacity(0.5)).frame(width: 38, height: 5).frame(width: 88, height: 44).contentShape(.rect)
-            }
-            .accessibilityLabel("Close Now playing")
-            if let track = engine.currentTrack {
-                if panel == .artwork {
-                    Spacer(minLength: 0)
-                    Artwork(thumbnails: track.thumbnails, size: nil)
-                        .frame(maxWidth: 340, maxHeight: 340)
-                        .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
-                        .scaleEffect(engine.isPlaying || engine.state == .loading ? 1 : 0.84)
-                        .animation(.spring(response: 0.5, dampingFraction: 0.75), value: engine.isPlaying)
-                    Spacer(minLength: 0)
-                    title(track, artwork: false).padding(.bottom, 12)
-                } else {
-                    title(track, artwork: true).padding(.bottom, 8)
-                    if panel == .lyrics { LyricsView(track: track) } else { QueueView() }
+        GeometryReader { g in
+            // Gaps are those of Apple Music on a 393 x 852 iPhone, scaled to this one.
+            let unit = g.size.height / 759
+            VStack(spacing: 0) {
+                Button { model.isNowPlayingOpen = false } label: {
+                    Capsule().fill(.white.opacity(0.4)).frame(width: 60, height: 5).frame(width: 120, height: 33, alignment: .top).padding(.top, 6)
+                        .frame(height: panel == .artwork ? 33 : 19, alignment: .top).contentShape(.rect.inset(by: -8))
                 }
-                controls
+                .accessibilityLabel("Close Now playing")
+                if let track = engine.currentTrack {
+                    if panel == .artwork {
+                        Artwork(thumbnails: track.thumbnails, size: nil)
+                            .aspectRatio(1, contentMode: .fit)
+                            .shadow(color: .black.opacity(0.35), radius: 24, y: 12)
+                            .scaleEffect(engine.isPlaying || engine.state == .loading ? 1 : 0.84)
+                            .animation(.spring(response: 0.5, dampingFraction: 0.75), value: engine.isPlaying)
+                            .layoutPriority(1)
+                        // What's left over goes here, so the controls stay put in every panel.
+                        Spacer(minLength: 24 * unit)
+                        title(track, artwork: false)
+                    } else {
+                        title(track, artwork: true).padding(.bottom, 4)
+                        if panel == .lyrics { LyricsView(track: track) } else { QueueView() }
+                    }
+                    controls(unit).padding(.bottom, 22 * unit)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, 28)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 32)
         .animation(.smooth(duration: 0.3), value: panel)
         .foregroundStyle(.white)
         .tint(.white)
         .background { Backdrop(track: engine.currentTrack) }
         .environment(\.colorScheme, .dark)
+        .modifier(AddToPlaylist(isActive: model.isNowPlayingOpen))
         .onChange(of: engine.currentTrack == nil) { _, isEmpty in if isEmpty { model.isNowPlayingOpen = false } }
     }
 
     private func title(_ track: Track, artwork: Bool) -> some View {
         HStack(spacing: 12) {
-            if artwork { Artwork(thumbnails: track.thumbnails, size: 60) }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(track.title).font(artwork ? .headline : .title2.bold()).lineLimit(1)
-                Text(track.artistLine).font(artwork ? .subheadline : .title3).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+            if artwork { Artwork(thumbnails: track.thumbnails, size: 72) }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    Text(track.title).font(artwork ? .headline : .title3.weight(.semibold)).lineLimit(1)
+                    if track.isExplicit {
+                        Image(systemName: "e.square.fill").font(.subheadline).foregroundStyle(.white.opacity(0.7)).accessibilityLabel("Explicit")
+                    }
+                }
+                Text(track.artistLine).font(artwork ? .subheadline : .title3).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if model.isSignedIn == true {
-                let isLiked = model.isLiked(track)
-                Button { model.toggleLike(track) } label: {
-                    Image(systemName: isLiked ? "heart.fill" : "heart").font(.title3).frame(width: 44, height: 44)
-                        .contentTransition(.symbolEffect(.replace))
+            HStack(spacing: 4) {
+                if model.canEdit {
+                    let isLiked = model.edits.isLiked(track)
+                    Button { model.edits.toggleLike(track) } label: {
+                        icon(isLiked ? "heart.fill" : "heart").contentTransition(.symbolEffect(.replace))
+                    }
+                    .accessibilityLabel(isLiked ? "Unlike" : "Like")
                 }
-                .accessibilityLabel(isLiked ? "Unlike" : "Like")
+                Menu { SongMenu(track: track) } label: { icon("ellipsis") }
+                    .accessibilityLabel("More")
             }
-            Menu { SongMenu(track: track) } label: { Image(systemName: "ellipsis").font(.title3).frame(width: 44, height: 44) }
-                .accessibilityLabel("More")
+            // The symbols, not their larger touch areas, line up with the edge.
+            .padding(.trailing, -6)
         }
     }
 
-    private var controls: some View {
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.title3.weight(.medium)).frame(width: 44, height: 44).contentShape(.rect)
+    }
+
+    private func controls(_ unit: CGFloat) -> some View {
         let engine = model.engine
-        return VStack(spacing: 14) {
-            Scrubber(engine: engine)
-            HStack {
-                transport("backward.fill", "Previous", .title) { engine.previous() }
+        return VStack(spacing: 0) {
+            Scrubber(engine: engine).padding(.top, 16 * unit)
+            row(spacing: 34) {
+                transport("backward.fill", "Previous") { engine.previous() }
+            } center: {
                 Button { engine.togglePlayPause() } label: {
-                    PlayPauseSymbol(engine: engine).font(.system(size: 44)).frame(maxWidth: .infinity, minHeight: 60).contentShape(.rect)
+                    PlayPauseSymbol(engine: engine).font(.system(size: 48)).frame(width: 72, height: 64).contentShape(.rect)
                 }
-                transport("forward.fill", "Next", .title) { engine.next() }.disabled(!engine.hasNext)
+            } trailing: {
+                transport("forward.fill", "Next") { engine.next() }.disabled(!engine.hasNext)
             }
-            HStack(spacing: 10) {
+            .padding(.top, 25 * unit)
+            HStack(spacing: 14) {
                 Image(systemName: "speaker.fill")
                 VolumeSlider().frame(height: 30)
                 Image(systemName: "speaker.wave.3.fill")
             }
-            .font(.caption)
-            .foregroundStyle(.white.opacity(0.7))
-            HStack {
+            .font(.footnote)
+            .foregroundStyle(.white.opacity(0.6))
+            .padding(.top, 40 * unit)
+            row(spacing: 42) {
                 toggle(.lyrics, "quote.bubble", "Lyrics")
-                Spacer()
+            } center: {
                 RoutePicker().frame(width: 44, height: 44).accessibilityLabel("AirPlay")
-                Spacer()
+            } trailing: {
                 toggle(.queue, "list.bullet", "Playing next")
+                    .overlay(alignment: .topTrailing) {
+                        if engine.autoplay {
+                            Image(systemName: "infinity").font(.caption2.bold()).frame(width: 20, height: 20)
+                                .background(.white.opacity(0.15), in: .circle).offset(x: 8, y: -6).accessibilityHidden(true)
+                        }
+                    }
             }
-            .padding(.horizontal, 24)
+            .padding(.top, 14 * unit)
         }
-        .padding(.top, 8)
     }
 
-    private func transport(_ symbol: String, _ label: String, _ font: Font, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: symbol).font(font).frame(maxWidth: .infinity, minHeight: 60).contentShape(.rect) }
+    /// Three buttons at the same places in every row, so the rows line up.
+    private func row(spacing: CGFloat, @ViewBuilder _ leading: () -> some View, @ViewBuilder center: () -> some View, @ViewBuilder trailing: () -> some View) -> some View {
+        HStack(spacing: spacing) {
+            leading().frame(width: 72)
+            center().frame(width: 72)
+            trailing().frame(width: 72)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func transport(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 30)).frame(width: 72, height: 64).contentShape(.rect) }
             .accessibilityLabel(label)
     }
 
     private func toggle(_ which: Panel, _ symbol: String, _ label: String) -> some View {
         let isOn = panel == which
         return Button { panel = isOn ? .artwork : which } label: {
-            Image(systemName: symbol).font(.title3).frame(width: 44, height: 44)
-                .background(.white.opacity(isOn ? 0.25 : 0), in: .rect(cornerRadius: 12))
+            Image(systemName: symbol).font(isOn ? .body.weight(.semibold) : .title3.weight(.medium))
+                .symbolVariant(isOn ? .fill : .none)
+                .foregroundStyle(isOn ? .black.opacity(0.7) : .white.opacity(0.7))
+                .frame(width: 38, height: 38)
+                .background(.white.opacity(isOn ? 0.55 : 0), in: .circle)
+                .frame(width: 44, height: 44).contentShape(.rect)
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -128,10 +170,10 @@ private struct Scrubber: View {
     var body: some View {
         let length = max(engine.duration ?? 0, 1)
         let time = dragged ?? min(engine.currentTime, length)
-        VStack(spacing: 2) {
+        VStack(spacing: 0) {
             GeometryReader { g in
                 Capsule().fill(.white.opacity(0.25))
-                    .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(dragged == nil ? 0.8 : 1)).frame(width: g.size.width * time / length) }
+                    .overlay(alignment: .leading) { Rectangle().fill(.white.opacity(dragged == nil ? 0.65 : 1)).frame(width: g.size.width * time / length) }
                     .clipShape(.capsule)
                     .frame(height: dragged == nil ? 7 : 12)
                     .frame(maxHeight: .infinity)
@@ -161,7 +203,18 @@ private struct Scrubber: View {
     }
 }
 
-/// The phone's own volume (not shown by the simulator).
+/// The phone's own volume.
+#if targetEnvironment(simulator)
+/// The simulator has no volume to show, so this only holds its place.
+private struct VolumeSlider: View {
+    var body: some View {
+        Capsule().fill(.white.opacity(0.25)).overlay(alignment: .leading) {
+            Capsule().fill(.white.opacity(0.8)).containerRelativeFrame(.horizontal) { w, _ in w * 0.4 }
+        }
+        .frame(height: 7).accessibilityHidden(true)
+    }
+}
+#else
 private struct VolumeSlider: UIViewRepresentable {
     func makeUIView(context: Context) -> MPVolumeView {
         let view = MPVolumeView()
@@ -170,95 +223,20 @@ private struct VolumeSlider: UIViewRepresentable {
     }
     func updateUIView(_ view: MPVolumeView, context: Context) {}
 }
+#endif
 
 private struct RoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.tintColor = .white
+        view.tintColor = .white.withAlphaComponent(0.7)
         view.activeTintColor = .white
         return view
     }
     func updateUIView(_ view: AVRoutePickerView, context: Context) {}
 }
 
-/// Lyrics that follow the song. Tap a line to jump to it.
-private struct LyricsView: View {
-    @Environment(AppModel.self) private var model
-    let track: Track
-
-    var body: some View {
-        Group {
-            switch model.lyrics.status(of: track) {
-            case .loading: ProgressView().frame(maxHeight: .infinity)
-            case .none: ContentUnavailableView("No lyrics for this song", systemImage: "quote.bubble")
-            case .failed: ContentUnavailableView("Couldn't load the lyrics", systemImage: "wifi.exclamationmark")
-            case .found(let lyrics): if lyrics.isTimed { timed(lyrics) } else { plain(lyrics) }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: track.videoId) { await model.lyrics.load(track) }
-    }
-
-    private func timed(_ lyrics: Lyrics) -> some View {
-        TimelineView(.periodic(from: .now, by: 0.2)) { _ in
-            let now = model.engine.avPlayer.currentTime().seconds
-            TimedLines(lyrics: lyrics, current: lyrics.lineIndex(at: now.isFinite ? now : 0), font: model.settings.lyricsFont) {
-                model.engine.seek(to: $0)
-            }
-            .equatable()
-        }
-    }
-
-    private func plain(_ lyrics: Lyrics) -> some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 20) {
-                Text(lyrics.text).font(model.settings.lyricsFont.bold())
-                if let source = lyrics.source { Text(source).font(.caption).foregroundStyle(.white.opacity(0.6)) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 20)
-        }
-        .mask(EdgeFade())
-    }
-}
-
-private struct TimedLines: View, Equatable {
-    let lyrics: Lyrics
-    let current: Int?
-    let font: Font
-    let seek: (TimeInterval) -> Void
-
-    nonisolated static func == (a: Self, b: Self) -> Bool { a.current == b.current && a.lyrics == b.lyrics && a.font == b.font }
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 20) {
-                    ForEach(Array(lyrics.lines.enumerated()), id: \.offset) { i, line in
-                        Button { seek(line.start) } label: {
-                            Text(line.text.isEmpty ? "♪" : line.text)
-                                .font(font.bold())
-                                .multilineTextAlignment(.leading)
-                                .opacity(i == current ? 1 : 0.4)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(.rect)
-                        }
-                        .id(i)
-                    }
-                    if let source = lyrics.source { Text(source).font(.caption).foregroundStyle(.white.opacity(0.6)) }
-                }
-                .padding(.vertical, 60)
-                .animation(.easeOut(duration: 0.3), value: current)
-            }
-            .mask(EdgeFade())
-            .onChange(of: current, initial: true) { _, line in
-                withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(line ?? 0, anchor: UnitPoint(x: 0, y: 0.3)) }
-            }
-        }
-    }
-}
-
-private struct EdgeFade: View {
+/// Fades the top and bottom of a list instead of cutting it off.
+struct EdgeFade: View {
     var body: some View {
         LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .white, location: 0.08),
                                .init(color: .white, location: 0.88), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -310,6 +288,7 @@ private struct QueueView: View {
             .contentMargins(.horizontal, 0, for: .scrollContent)
             .mask(EdgeFade())
         }
+        .padding(.top, 12)
         .frame(maxHeight: .infinity)
     }
 

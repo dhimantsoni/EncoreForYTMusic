@@ -26,7 +26,10 @@ struct SignInSheet: View {
                     .ignoresSafeArea(edges: .bottom)
                 } else {
                     ContentUnavailableView {
-                        Label("Sign in to play music", systemImage: "music.note.house")
+                        VStack(spacing: 16) {
+                            Image("Logo").resizable().frame(width: 96, height: 96).clipShape(.rect(cornerRadius: 22, style: .continuous)).accessibilityHidden(true)
+                            Text("Sign in to play music")
+                        }
                     } description: {
                         Text("Encore plays from your YouTube Music account and needs Premium. You sign in on Google's page; Encore never sees your password.")
                     } actions: {
