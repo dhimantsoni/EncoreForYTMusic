@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>FooterText</key>
+			<string>High quality is 256 kbps and uses about twice the data.</string>
+			<key>Title</key>
+			<string>Playback</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<true/>
+			<key>Key</key>
+			<string>highQuality</string>
+			<key>Title</key>
+			<string>High quality</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<integer>0</integer>
+			<key>Key</key>
+			<string>crossfade</string>
+			<key>Title</key>
+			<string>Crossfade</string>
+			<key>Titles</key>
+			<array>
+				<string>Off</string>
+				<string>2 seconds</string>
+				<string>4 seconds</string>
+				<string>6 seconds</string>
+				<string>8 seconds</string>
+				<string>10 seconds</string>
+				<string>12 seconds</string>
+			</array>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Values</key>
+			<array>
+				<integer>0</integer>
+				<integer>2</integer>
+				<integer>4</integer>
+				<integer>6</integer>
+				<integer>8</integer>
+				<integer>10</integer>
+				<integer>12</integer>
+			</array>
+		</dict>
+		<dict>
+			<key>FooterText</key>
+			<string>Autoplay keeps similar songs coming when your queue ends.</string>
+			<key>Title</key>
+			<string></string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<true/>
+			<key>Key</key>
+			<string>autoplay</string>
+			<key>Title</key>
+			<string>Autoplay</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+		</dict>
+		<dict>
+			<key>FooterText</key>
+			<string>Songs you play appear in your YouTube Music history and shape your recommendations.</string>
+			<key>Title</key>
+			<string></string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<true/>
+			<key>Key</key>
+			<string>addsPlaysToHistory</string>
+			<key>Title</key>
+			<string>Add plays to history</string>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+		</dict>
+		<dict>
+			<key>Title</key>
+			<string>Display</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<string>system</string>
+			<key>Key</key>
+			<string>appearance</string>
+			<key>Title</key>
+			<string>Appearance</string>
+			<key>Titles</key>
+			<array>
+				<string>Automatic</string>
+				<string>Light</string>
+				<string>Dark</string>
+			</array>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Values</key>
+			<array>
+				<string>system</string>
+				<string>light</string>
+				<string>dark</string>
+			</array>
+		</dict>
+		<dict>
+			<key>DefaultValue</key>
+			<string>medium</string>
+			<key>Key</key>
+			<string>lyricsSize</string>
+			<key>Title</key>
+			<string>Lyrics text size</string>
+			<key>Titles</key>
+			<array>
+				<string>Small</string>
+				<string>Medium</string>
+				<string>Large</string>
+			</array>
+			<key>Type</key>
+			<string>PSMultiValueSpecifier</string>
+			<key>Values</key>
+			<array>
+				<string>small</string>
+				<string>medium</string>
+				<string>large</string>
+			</array>
+		</dict>
+	</array>
+	<key>StringsTable</key>
+	<string>Root</string>
+</dict>
+</plist>
